@@ -87,24 +87,7 @@ class ZeroRow
      */
     private $placeOnCarrierReferences;
 
-    /**
-     * @var Collection|WritingType[]
-     *
-     * @ORM\ManyToMany(targetEntity="App\Persistence\Entity\Epigraphy\WritingType", cascade={"persist"})
-     * @ORM\JoinTable(name="zero_row_writing_type")
-     */
-    private $writingTypes;
 
-    /**
-     * @var Collection|Interpretation[]
-     *
-     * @ORM\ManyToMany(
-     *     targetEntity="App\Persistence\Entity\Epigraphy\Interpretation",
-     *     cascade={"persist"}
-     * )
-     * @ORM\JoinTable(name="zero_row_writing_type_references")
-     */
-    private $writingTypesReferences;
 
     /**
      * @var Collection|WritingMethod[]
@@ -217,25 +200,6 @@ class ZeroRow
      * @ORM\JoinTable(name="zero_row_text_references")
      */
     private $textReferences;
-
-    /**
-     * @var Collection|File[]
-     *
-     * @ORM\ManyToMany(targetEntity="App\Persistence\Entity\Media\File", cascade={"persist"})
-     * @ORM\JoinTable(name="zero_row_text_images")
-     */
-    private $textImages;
-
-    /**
-     * @var Collection|Interpretation[]
-     *
-     * @ORM\ManyToMany(
-     *     targetEntity="App\Persistence\Entity\Epigraphy\Interpretation",
-     *     cascade={"persist"}
-     * )
-     * @ORM\JoinTable(name="zero_row_text_images_references")
-     */
-    private $textImagesReferences;
 
     /**
      * @var string|null
@@ -442,8 +406,6 @@ class ZeroRow
     {
         $this->originReferences = new ArrayCollection();
         $this->placeOnCarrierReferences = new ArrayCollection();
-        $this->writingTypes = new ArrayCollection();
-        $this->writingTypesReferences = new ArrayCollection();
         $this->writingMethods = new ArrayCollection();
         $this->writingMethodsReferences = new ArrayCollection();
         $this->preservationStates = new ArrayCollection();
@@ -454,8 +416,6 @@ class ZeroRow
         $this->alphabetsReferences = new ArrayCollection();
         $this->interpretationCommentReferences = new ArrayCollection();
         $this->textReferences = new ArrayCollection();
-        $this->textImages = new ArrayCollection();
-        $this->textImagesReferences = new ArrayCollection();
         $this->transliterationReferences = new ArrayCollection();
         $this->reconstructionReferences = new ArrayCollection();
         $this->normalizationReferences = new ArrayCollection();
@@ -464,7 +424,6 @@ class ZeroRow
         $this->contentCategoriesReferences = new ArrayCollection();
         $this->descriptionReferences = new ArrayCollection();
         $this->dateInTextReferences = new ArrayCollection();
-        $this->stratigraphicalDateReferences = new ArrayCollection();
         $this->nonStratigraphicalDateReferences = new ArrayCollection();
         $this->historicalDateReferences = new ArrayCollection();
         $this->photos = new ArrayCollection();
@@ -478,19 +437,16 @@ class ZeroRow
         $this->id = null;
         $this->originReferences = new ArrayCollection();
         $this->placeOnCarrierReferences = new ArrayCollection();
-        $this->writingTypesReferences = new ArrayCollection();
         $this->writingMethodsReferences = new ArrayCollection();
         $this->preservationStatesReferences = new ArrayCollection();
         $this->materialsReferences = new ArrayCollection();
         $this->alphabetsReferences = new ArrayCollection();
         $this->textReferences = new ArrayCollection();
-        $this->textImagesReferences = new ArrayCollection();
         $this->transliterationReferences = new ArrayCollection();
         $this->translationReferences = new ArrayCollection();
         $this->contentCategoriesReferences = new ArrayCollection();
         $this->descriptionReferences = new ArrayCollection();
         $this->dateInTextReferences = new ArrayCollection();
-        $this->stratigraphicalDateReferences = new ArrayCollection();
         $this->nonStratigraphicalDateReferences = new ArrayCollection();
         $this->historicalDateReferences = new ArrayCollection();
         $this->photosReferences = new ArrayCollection();
@@ -572,41 +528,9 @@ class ZeroRow
         return $this;
     }
 
-    /**
-     * @return Collection|WritingType[]
-     */
-    public function getWritingTypes(): Collection
-    {
-        return $this->writingTypes;
-    }
 
-    /**
-     * @param Collection|WritingType[] $writingTypes
-     */
-    public function setWritingTypes(Collection $writingTypes): self
-    {
-        $this->writingTypes = $writingTypes;
 
-        return $this;
-    }
 
-    /**
-     * @return Collection|Interpretation[]
-     */
-    public function getWritingTypesReferences(): Collection
-    {
-        return $this->writingTypesReferences;
-    }
-
-    /**
-     * @param Collection|Interpretation[] $writingTypesReferences
-     */
-    public function setWritingTypesReferences(Collection $writingTypesReferences): self
-    {
-        $this->writingTypesReferences = $writingTypesReferences;
-
-        return $this;
-    }
 
     /**
      * @return Collection|WritingMethod[]
@@ -812,41 +736,9 @@ class ZeroRow
         return $this;
     }
 
-    /**
-     * @return Collection|File[]
-     */
-    public function getTextImages(): Collection
-    {
-        return $this->textImages;
-    }
 
-    /**
-     * @param Collection|File[] $textImages
-     */
-    public function setTextImages(Collection $textImages): self
-    {
-        $this->textImages = $textImages;
 
-        return $this;
-    }
 
-    /**
-     * @return Collection|Interpretation[]
-     */
-    public function getTextImagesReferences(): Collection
-    {
-        return $this->textImagesReferences;
-    }
-
-    /**
-     * @param Collection|Interpretation[] $textImagesReferences
-     */
-    public function setTextImagesReferences(Collection $textImagesReferences): self
-    {
-        $this->textImagesReferences = $textImagesReferences;
-
-        return $this;
-    }
 
     public function getTransliteration(): ?string
     {

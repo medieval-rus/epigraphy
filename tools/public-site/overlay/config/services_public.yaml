@@ -1,0 +1,26 @@
+parameters:
+  env(EPIGRAPHY_MEDIA_DIRECTORY): ''
+  env(TNT_ENGLISH_INDEX_PATH): ''
+
+services:
+  App\EventSubscriber\PublicSiteSubscriber:
+    autowire: true
+    autoconfigure: true
+    arguments:
+      $russianViewSchema: '%env(EPIGRAPHY_VIEW_SCHEMA)%'
+      $englishSourceSchema: '%env(EPIGRAPHY_ENGLISH_SCHEMA)%'
+
+  App\Services\Epigraphy\RussianCardData:
+    autowire: true
+    arguments:
+      $currentSchema: '%env(EPIGRAPHY_CURRENT_SCHEMA)%'
+
+  App\DataStorage\LocalMediaStorage:
+    arguments:
+      $localMediaDirectory: '%env(EPIGRAPHY_MEDIA_DIRECTORY)%'
+
+  App\Services\Search\FullTextSearchFactory:
+    autowire: true
+    arguments:
+      $fullTextIndexPath: '%env(resolve:TNT_INDEX_PATH)%'
+      $englishIndexPath: '%env(TNT_ENGLISH_INDEX_PATH)%'

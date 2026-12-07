@@ -1,0 +1,5 @@
+<label class="inscription-image-delete" title="{{ delete_label|default('Удалить') }}">
+    <input type="checkbox" id="{{ delete_field.vars.id }}" name="{{ delete_field.vars.full_name }}" value="{{ delete_field.vars.value }}" aria-label="{{ delete_label|default('Удалить') }}"{% if delete_field.vars.checked %} checked{% endif %}{% if delete_field.vars.disabled %} disabled{% endif %}>
+    {% do delete_field.setRendered %}
+    <span aria-hidden="true">×</span><span class="inscription-image-delete-undo">Отменить удаление</span>
+</label>

@@ -94,29 +94,12 @@ final class SuperMaterialFilterParameter implements FilterParameterInterface, Ex
         $ids = array_map(fn (Material $entity): int => $entity->getId(), $ready_objs);
         array_push($ids, $formData->getId());
 
-        $queryBuilder
-            ->innerJoin(
-                $entityAlias.'.zeroRow',
-                $zeroRowAlias = $this->aliasFactory->createAlias(static::class, 'zero_row')
-            )
-            ->leftJoin(
-                $zeroRowAlias.'.materialsReferences',
-                $interpretationsAlias = $this->aliasFactory->createAlias(static::class, 'references')
-            )
-            ->leftJoin(
-                $zeroRowAlias.'.materials',
-                $materialOfZeroRowAlias = $this->createAlias()
-            )
-            ->leftJoin(
-                $interpretationsAlias.'.materials',
-                $materialOfInterpretationAlias = $this->createAlias()
-            )
-        ;
+        $alias = $this->createAlias();
+        $carrierAlias = $this->aliasFactory->createAlias(static::class, 'carrier');
+        $queryBuilder->innerJoin($entityAlias.'.carrier', $carrierAlias)
+            ->innerJoin($carrierAlias.'.materials', $alias);
 
-        return (string) $queryBuilder->expr()->orX(
-            $queryBuilder->expr()->in($materialOfZeroRowAlias.'.id', $ids),
-            $queryBuilder->expr()->in($materialOfInterpretationAlias.'.id', $ids)
-        );
+        return (string) $queryBuilder->expr()->in($alias.'.id', $ids);
     }
 
     private function createAlias(): string

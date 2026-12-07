@@ -36,6 +36,13 @@ use Doctrine\DBAL\Types\Types;
  */
 class Carrier implements StringifiableEntityInterface
 {
+    public const DESCRIPTION_FIELDS = ['characteristics', 'materialDescription', 'stratigraphicalDate', 'findCircumstances', 'archaeology', 'previousStorage', 'storageLocalization'];
+
+    private function normalizeDescription(?string $value): ?string
+    {
+        return $value === null ? null : \App\Services\Epigraphy\Html\InlineBibliographicReferences::normalize($value);
+    }
+
     /**
      * @var int
      *
@@ -294,7 +301,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setFindCircumstances(?string $findCircumstances): self
     {
-        $this->findCircumstances = $findCircumstances;
+        $this->findCircumstances = $this->normalizeDescription($findCircumstances);
 
         return $this;
     }
@@ -332,7 +339,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setArchaeology(?string $archaeology): self
     {
-        $this->archaeology = $archaeology;
+        $this->archaeology = $this->normalizeDescription($archaeology);
 
         return $this;
     }
@@ -344,7 +351,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setCharacteristics(?string $characteristics): self
     {
-        $this->characteristics = $characteristics;
+        $this->characteristics = $this->normalizeDescription($characteristics);
 
         return $this;
     }
@@ -448,7 +455,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setStratigraphicalDate(?string $stratigraphicalDate): self
     {
-        $this->stratigraphicalDate = $stratigraphicalDate;
+        $this->stratigraphicalDate = $this->normalizeDescription($stratigraphicalDate);
 
         return $this;
     }
@@ -460,7 +467,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setStorageLocalization(?string $storageLocalization): self
     {
-        $this->storageLocalization = $storageLocalization;
+        $this->storageLocalization = $this->normalizeDescription($storageLocalization);
 
         return $this;
     }
@@ -472,7 +479,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setMaterialDescription(?string $materialDescription): self
     {
-        $this->materialDescription = $materialDescription;
+        $this->materialDescription = $this->normalizeDescription($materialDescription);
 
         return $this;
     }
@@ -484,7 +491,7 @@ class Carrier implements StringifiableEntityInterface
 
     public function setPreviousStorage(?string $previousStorage): self
     {
-        $this->previousStorage = $previousStorage;
+        $this->previousStorage = $this->normalizeDescription($previousStorage);
 
         return $this;
     }

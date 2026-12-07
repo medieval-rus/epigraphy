@@ -39,7 +39,8 @@ final class DataStorageManager implements DataStorageManagerInterface
 
     public function __construct(
         OsfConnectorInterface $osfConnector,
-        array $osfFolders
+        array $osfFolders,
+        private LocalMediaStorage $localStorage
     ) {
         $this->osfConnector = $osfConnector;
         $this->osfFolders = $osfFolders;
@@ -47,6 +48,11 @@ final class DataStorageManager implements DataStorageManagerInterface
 
     public function upload(File $file, string $fileName, string $pathToSource, string $mimeType): void
     {
+        if ($this->localStorage->isEnabled()) {
+            if (!$this->isFileNameValid($fileName)) { throw new RuntimeException('Unexpected file name.'); }
+            $this->localStorage->upload($file, $fileName, $pathToSource, $mimeType);
+            return;
+        }
         krsort($this->osfFolders);
 
         $remoteFolderId = null;
@@ -91,6 +97,10 @@ final class DataStorageManager implements DataStorageManagerInterface
 
     public function delete(File $file): void
     {
+        if ($this->localStorage->isEnabled()) {
+            $this->localStorage->delete($file);
+            return;
+        }
         $deleteUrl = $this->osfConnector->getDeleteUrl($file->getOsfFileId());
 
         $this->osfConnector->deleteFile($deleteUrl);

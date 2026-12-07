@@ -96,6 +96,10 @@ final class ActualValueExtractor implements ActualValueExtractorInterface
         bool $allowLocaleFallback = true
     ): array
     {
+        if ($propertyName === 'materials' && ($locale ?? 'ru') === 'ru') {
+            $value = $this->getStringValue($inscription->getCarrier()?->getMaterials());
+            return $value === null || $value === '' ? [] : [new StringActualValue($value, null)];
+        }
         $referenceValueFormatter = function (
             Interpretation $interpretation
         ) use ($propertyName, $locale, $allowLocaleFallback): ?StringActualValue {

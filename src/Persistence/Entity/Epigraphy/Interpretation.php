@@ -30,6 +30,9 @@ use App\Persistence\Entity\Media\File;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * @ORM\Table(
@@ -42,9 +45,22 @@ use Doctrine\ORM\Mapping as ORM;
  *     }
  * )
  * @ORM\Entity()
+ * @UniqueEntity(fields={"inscription", "source"}, errorPath="source", message="Для этой надписи уже есть интерпретация из выбранной публикации. Дополните её.")
  */
 class Interpretation implements StringifiableEntityInterface
 {
+    public const READING_FIELDS = ['text', 'interpretationComment', 'transliteration', 'reconstruction', 'normalization', 'translation'];
+    public const AUTHOR_PUBLICATION = 'publication';
+    public const AUTHOR_COLLECTIVE = 'collective';
+    public const AUTHOR_UNRESOLVED = 'unresolved';
+
+    /** @ORM\Column(name="authorship", type="string", length=20) */
+    private string $authorship = self::AUTHOR_PUBLICATION;
+    /** @ORM\Column(name="migration_key", type="string", length=100, nullable=true, unique=true) */
+    private ?string $migrationKey = null;
+    /** Preferences submitted before a new interpretation is attached to its inscription. */
+    private array $pendingPreferences = [];
+
     /**
      * @var int|null
      *
@@ -70,17 +86,10 @@ class Interpretation implements StringifiableEntityInterface
      * @var BibliographicRecord|null
      *
      * @ORM\ManyToOne(targetEntity="App\Persistence\Entity\Bibliography\BibliographicRecord", cascade={"persist"})
-     * @ORM\JoinColumn(name="source_id", referencedColumnName="id", nullable=false)
+     * @ORM\JoinColumn(name="source_id", referencedColumnName="id", nullable=true)
      * @ORM\OrderBy({"year" = "DESC"})
      */
     private $source;
-
-    /**
-     * @var string|null
-     *
-     * @ORM\Column(name="comment", type="text", length=65535, nullable=true)
-     */
-    private $comment;
 
     /**
      * @var string|null
@@ -110,13 +119,6 @@ class Interpretation implements StringifiableEntityInterface
      */
     private $placeOnCarrier;
 
-    /**
-     * @var Collection|WritingType[]
-     *
-     * @ORM\ManyToMany(targetEntity="App\Persistence\Entity\Epigraphy\WritingType", cascade={"persist"})
-     * @ORM\JoinTable(name="interpretation_writing_type")
-     */
-    private $writingTypes;
 
     /**
      * @var Collection|WritingMethod[]
@@ -164,13 +166,6 @@ class Interpretation implements StringifiableEntityInterface
      */
     private $text;
 
-    /**
-     * @var Collection|File[]
-     *
-     * @ORM\ManyToMany(targetEntity="App\Persistence\Entity\Media\File", cascade={"persist"})
-     * @ORM\JoinTable(name="interpretation_text_images")
-     */
-    private $textImages;
 
     /**
      * @var string|null
@@ -254,12 +249,10 @@ class Interpretation implements StringifiableEntityInterface
 
     public function __construct()
     {
-        $this->writingTypes = new ArrayCollection();
         $this->writingMethods = new ArrayCollection();
         $this->preservationStates = new ArrayCollection();
         $this->materials = new ArrayCollection();
         $this->alphabets = new ArrayCollection();
-        $this->textImages = new ArrayCollection();
         $this->contentCategories = new ArrayCollection();
         $this->photos = new ArrayCollection();
         $this->drawings = new ArrayCollection();
@@ -267,12 +260,15 @@ class Interpretation implements StringifiableEntityInterface
 
     public function __toString(): string
     {
-        return (string) $this->getSource()->getShortName();
+        $name = $this->authorship === self::AUTHOR_COLLECTIVE ? 'Коллектив сайта' : ($this->source ? (string) $this->source->getShortName() : 'Источник требует уточнения');
+        return $name;
     }
 
     public function __clone()
     {
         $this->id = null;
+        $this->migrationKey = null;
+        $this->pendingPreferences = [];
     }
 
     public function getId(): ?int
@@ -293,6 +289,12 @@ class Interpretation implements StringifiableEntityInterface
     public function setInscription(?Inscription $inscription): self
     {
         $this->inscription = $inscription;
+        if ($inscription) {
+            foreach ($this->pendingPreferences as $field => $selected) {
+                $this->setReadingFirst($field, $selected);
+            }
+            $this->pendingPreferences = [];
+        }
 
         return $this;
     }
@@ -305,18 +307,6 @@ class Interpretation implements StringifiableEntityInterface
     public function setSource(?BibliographicRecord $source): self
     {
         $this->source = $source;
-
-        return $this;
-    }
-
-    public function getComment(): ?string
-    {
-        return $this->comment;
-    }
-
-    public function setComment(?string $comment): self
-    {
-        $this->comment = $comment;
 
         return $this;
     }
@@ -369,23 +359,7 @@ class Interpretation implements StringifiableEntityInterface
         return $this;
     }
 
-    /**
-     * @return Collection|WritingType[]
-     */
-    public function getWritingTypes(): Collection
-    {
-        return $this->writingTypes;
-    }
 
-    /**
-     * @param Collection|WritingType[] $writingTypes
-     */
-    public function setWritingTypes(Collection $writingTypes): self
-    {
-        $this->writingTypes = $writingTypes;
-
-        return $this;
-    }
 
     /**
      * @return Collection|WritingMethod[]
@@ -477,23 +451,7 @@ class Interpretation implements StringifiableEntityInterface
         return $this;
     }
 
-    /**
-     * @return Collection|File[]
-     */
-    public function getTextImages(): Collection
-    {
-        return $this->textImages;
-    }
 
-    /**
-     * @param Collection|File[] $textImages
-     */
-    public function setTextImages(Collection $textImages): self
-    {
-        $this->textImages = $textImages;
-
-        return $this;
-    }
 
     public function getTransliteration(): ?string
     {
@@ -644,4 +602,58 @@ class Interpretation implements StringifiableEntityInterface
 
         return $this;
     }
+    public function getAuthorship(): string { return $this->authorship; }
+    public function setAuthorship(string $value): self { $this->authorship = $value; return $this; }
+    public function isUnresolved(): bool { return $this->authorship === self::AUTHOR_UNRESOLVED; }
+    public function hasReading(string $field): bool
+    {
+        if (!in_array($field, self::READING_FIELDS, true)) { return false; }
+        $value = $this->{'get'.ucfirst($field)}();
+        return preg_match('/[^\s\p{Z}]/u', html_entity_decode(strip_tags($value ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')) === 1;
+    }
+    public function isReadingFirst(string $field): bool
+    {
+        return $this->inscription ? $this->inscription->getPreferredReading($field) === $this : ($this->pendingPreferences[$field] ?? false);
+    }
+    public function setReadingFirst(string $field, bool $selected): void
+    {
+        if (!in_array($field, self::READING_FIELDS, true)) { throw new \InvalidArgumentException('Unknown reading field.'); }
+        if (!$this->inscription) { $this->pendingPreferences[$field] = $selected; return; }
+        if ($selected) { $this->inscription->preferReading($field, $this); }
+        elseif ($this->inscription->getPreferredReading($field) === $this) { $this->inscription->preferReading($field, null); }
+    }
+
+    /** @Assert\Callback */
+    public function validateAuthorship(ExecutionContextInterface $context): void
+    {
+        if (!in_array($this->authorship, [self::AUTHOR_PUBLICATION, self::AUTHOR_COLLECTIVE], true)) {
+            $context->buildViolation('Выберите научную публикацию или коллектив сайта.')->atPath('authorship')->addViolation();
+        }
+        if ($this->authorship === self::AUTHOR_PUBLICATION && !$this->source) {
+            $context->buildViolation('Для интерпретации из публикации обязательно выберите литературу.')->atPath('source')->addViolation();
+        }
+        foreach (self::READING_FIELDS as $field) {
+            if ($this->isReadingFirst($field) && !$this->hasReading($field)) {
+                $context->buildViolation('Нельзя показывать первым пустое поле.')->atPath($field.'First')->addViolation();
+            }
+        }
+    }
+
+    public function isTextFirst(): bool { return $this->isReadingFirst('text'); }
+    public function setTextFirst(bool $value): void { $this->setReadingFirst('text', $value); }
+
+    public function isInterpretationCommentFirst(): bool { return $this->isReadingFirst('interpretationComment'); }
+    public function setInterpretationCommentFirst(bool $value): void { $this->setReadingFirst('interpretationComment', $value); }
+
+    public function isTransliterationFirst(): bool { return $this->isReadingFirst('transliteration'); }
+    public function setTransliterationFirst(bool $value): void { $this->setReadingFirst('transliteration', $value); }
+
+    public function isReconstructionFirst(): bool { return $this->isReadingFirst('reconstruction'); }
+    public function setReconstructionFirst(bool $value): void { $this->setReadingFirst('reconstruction', $value); }
+
+    public function isNormalizationFirst(): bool { return $this->isReadingFirst('normalization'); }
+    public function setNormalizationFirst(bool $value): void { $this->setReadingFirst('normalization', $value); }
+
+    public function isTranslationFirst(): bool { return $this->isReadingFirst('translation'); }
+    public function setTranslationFirst(bool $value): void { $this->setReadingFirst('translation', $value); }
 }

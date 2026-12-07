@@ -63,6 +63,12 @@ final class LocaleSubscriber implements EventSubscriberInterface
         }
 
         $request = $event->getRequest();
+        // The editor previews the editable Russian copy. The public reader has its own locale handling.
+        if ($request->attributes->get('_route') === 'inscription__show') {
+            $request->setLocale('ru');
+
+            return;
+        }
 
         $locale = null;
         if ($request->hasSession() && $request->getSession()->has(self::LOCALE_KEY)) {

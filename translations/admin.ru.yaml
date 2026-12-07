@@ -433,7 +433,6 @@ form:
       source: Публикация
       pageNumbersInSource: Номера страниц в публикации
       numberInSource: Номер в публикации
-      comment: Комментарий к публикации
       origin: Датировка по иным признакам
       placeOnCarrier: Расположение на носителе
       writingTypes: Разряд по Франклину

@@ -20,6 +20,8 @@
 
 parameters:
   env(TNT_INDEX_PATH): '%kernel.project_dir%/var/search/fulltext.sqlite'
+  env(EPIGRAPHY_CURRENT_SCHEMA): ''
+  env(EPIGRAPHY_MEDIA_DIRECTORY): ''
   locale: 'ru'
   locales: ['ru', 'en']
   favorite_inscriptions_count: 6
@@ -31,6 +33,7 @@ services:
     bind:
       $projectDir: '%kernel.project_dir%'
       $fullTextIndexPath: '%env(resolve:TNT_INDEX_PATH)%'
+      $localMediaDirectory: '%env(EPIGRAPHY_MEDIA_DIRECTORY)%'
       $osfEndpoint: '%env(OSF_ENDPOINT)%'
       $osfAccessToken: '%env(OSF_ACCESS_TOKEN)%'
       $osfFolders:
@@ -88,6 +91,10 @@ services:
   App\Controller\:
     resource: '../src/Controller/'
     tags: ['controller.service_arguments']
+
+  App\Services\Epigraphy\RussianCardData:
+    arguments:
+      $currentSchema: '%env(EPIGRAPHY_CURRENT_SCHEMA)%'
 
   App\Menu\MenuBuilder:
     arguments: ['@knp_menu.factory', '@request_stack']

@@ -35,7 +35,6 @@ final class TranslationBatchManager
 
     /** @var string[] */
     private const INTERPRETATION_FIELDS = [
-        'comment',
         'origin',
         'placeOnCarrier',
         'interpretationComment',

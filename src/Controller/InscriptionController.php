@@ -29,6 +29,7 @@ use App\FilterableTable\InscriptionsFilterConfigurator;
 use App\Persistence\Entity\Epigraphy\Inscription;
 use App\Persistence\Repository\Content\PostRepository;
 use App\Persistence\Repository\Epigraphy\InscriptionRepository;
+use App\Services\Epigraphy\RussianCardData;
 use App\Services\Epidoc\Xslt\EpidocRenderModeResolver;
 use App\Services\Epidoc\Xslt\EpidocXsltRenderResult;
 use App\Services\Epidoc\Xslt\EpidocXsltRenderer;
@@ -118,7 +119,9 @@ final class InscriptionController extends AbstractController
      */
     public function show(
         string $id,
+        Request $request,
         InscriptionRepository $inscriptionRepository,
+        RussianCardData $russianCard,
         EpidocRenderModeResolver $epidocRenderModeResolver,
         EpidocXsltRenderer $epidocXsltRenderer,
         LoggerInterface $logger
@@ -184,16 +187,19 @@ final class InscriptionController extends AbstractController
             );
         }
 
-        return $this->render(
-            'site/inscription/show.html.twig',
-            [
-                'translationContext' => 'controller.inscription.show',
-                'assetsContext' => 'inscription/show',
-                'inscription' => $inscription,
-                'epidocXml' => $epidocXml,
-                'epidocRendered' => $epidocRendered,
-                'epidocRenderMode' => $epidocRenderModeResolver->getConfiguredMode(),
-            ]
-        );
+        $parameters = [
+            'translationContext' => 'controller.inscription.show',
+            'assetsContext' => 'inscription/show',
+            'inscription' => $inscription,
+            'epidocXml' => $epidocXml,
+            'epidocRendered' => $epidocRendered,
+            'epidocRenderMode' => $epidocRenderModeResolver->getConfiguredMode(),
+        ];
+
+        if ($request->getLocale() === 'ru') {
+            return $this->render('site/inscription/show_russian.html.twig', $parameters + $russianCard->forInscription($parsedId));
+        }
+
+        return $this->render('site/inscription/show.html.twig', $parameters);
     }
 }

@@ -1,0 +1,60 @@
+{% if associationAdmin.code in ['admin.inscription_media', 'admin.interpretation'] %}
+    {% include 'admin/inscription/numbered_collection.html.twig' %}
+{% elseif associationAdmin.code != 'admin.description_block' %}
+    <div class="sonata-ba-tabs">
+        {% for nested_group_field in form.children %}
+            {% set entry_index = loop.index %}
+            <div><div class="nav-tabs-custom inscription-image-entry">
+                {% if nested_group_field['_delete'] is defined %}
+                    {% include 'admin/inscription/delete_control.html.twig' with {delete_field: nested_group_field['_delete']} %}
+                {% endif %}
+                <ul class="nav nav-tabs">
+                    {% for form_group in associationAdmin.formgroups %}
+                        <li class="{% if loop.first %}active{% endif %}"><a href="#{{ id }}_{{ entry_index }}_{{ loop.index }}" data-toggle="tab"><i class="icon-exclamation-sign has-errors hide"></i>
+                            {% if form_group.translation_domain is defined and form_group.translation_domain is same as(false) %}{{ form_group.label }}{% else %}{{ form_group.label|trans({}, form_group.translation_domain ?? associationAdmin.translationDomain) }}{% endif %}
+                        </a></li>
+                    {% endfor %}
+                </ul>
+                <div class="tab-content">
+                    {% for name, form_group in associationAdmin.formgroups %}
+                        <div class="tab-pane{% if loop.first %} active{% endif %}" id="{{ id }}_{{ entry_index }}_{{ loop.index }}"><fieldset><div class="sonata-ba-collapsed-fields">
+                            {% for field_name, form_field_name in form_group.fields|filter(form_field_name => nested_group_field.children[form_field_name] is defined) %}
+                                <div class="sonata-ba-field-{{ id }}-{{ field_name }}">{{ form_row(nested_group_field.children[form_field_name]) }}</div>
+                                {% if associationAdmin.formfielddescriptions[field_name] is defined %}{% do nested_group_field.setRendered %}{% endif %}
+                            {% endfor %}
+                        </div></fieldset></div>
+                    {% endfor %}
+                </div>
+            </div></div>
+        {% endfor %}
+    </div>
+{% else %}
+    {# Descriptions have one group of fields, so they need no repeated tab title. #}
+    <div class="sonata-ba-tabs">
+        {% for nested_group_field in form.children %}
+            <div>
+                <div class="nav-tabs-custom">
+                    <div class="tab-content">
+                        <div class="tab-pane active">
+                            <fieldset>
+                                <div class="sonata-ba-collapsed-fields">
+                                    {% for form_group in associationAdmin.formgroups %}
+                                        {% for field_name, form_field_name in form_group.fields|filter(form_field_name => nested_group_field.children[form_field_name] is defined) %}
+                                            <div class="sonata-ba-field-{{ id }}-{{ field_name }}">
+                                                {{ form_row(nested_group_field.children[form_field_name]) }}
+                                            </div>
+                                        {% endfor %}
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                        </div>
+                    </div>
+                </div>
+                {% set dummy = nested_group_field.setrendered %}
+                {% if nested_group_field['_delete'] is defined %}
+                    {{ form_row(nested_group_field['_delete'], {'label': 'action_delete', 'translation_domain': 'SonataAdminBundle'}) }}
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

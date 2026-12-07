@@ -18,18 +18,37 @@ fos_ck_editor:
         bbcode:
             path:     "/build/ckeditor/plugins/bbcode/"
             filename: "plugin.js"
+        epigraphysymbols:
+            path:     "/build/ckeditor/plugins/epigraphysymbols/"
+            filename: "plugin.js"
+        epigraphylink:
+            path:     "/build/ckeditor/plugins/epigraphylink/"
+            filename: "plugin.js"
     default_config: common_config
     configs:
         common_config: &config
             versionCheck: false
-            extraPlugins: ["quoteplugin"]
-            removePlugins: ["exportpdf", "easyimage", "cloudservices" ]
-            toolbar: [ [ 'Bold', 'Italic', 'Link', 'Quoteplugin', 'SpecialChar', 'RemoveFormat', 'Source' ] ]
+            extraPlugins: ["quoteplugin", "epigraphysymbols", "epigraphylink"]
+            removePlugins: ["exportpdf", "easyimage", "cloudservices", "elementspath" ]
+            allowedContent: true
+            removeButtons: ''
+            height: 160
+            toolbar: [ [ 'Undo', 'Redo', '-', 'Bold', 'Italic', 'Strike', 'Subscript', 'Superscript', '-', 'Link', 'Unlink', 'Quoteplugin', 'EpigraphySymbols', '-', 'RemoveFormat' ] ]
             specialChars: [ '…', '–', '×', '«', '»', '“', '”', '‘', '’', 'ї', '', '|im.|', '|vac.|', 'Ѡ', 'Ѿ', 'Ѻ', 'Ꙩ', 'Ѧ', 'Ѩ', 'Ѫ', 'Ѭ', 'Ѣ', 'Ѯ', 'Ꙗ', 'Ꙋ', 'Ѳ', 'І', 'Є', 'Ѥ', 'Ѕ', 'Ѵ', 'Ѱ', 'Ꙑ', 'ѡ', 'ѿ', 'ѻ', 'ꙩ', 'ѧ', 'ѩ', 'ѫ', 'ѭ', 'ѣ', 'ѯ', 'ꙗ', 'ꙋ', 'ѳ', 'і', 'є', 'ѥ', 'ѕ', 'ѵ', 'ѱ', 'ꙑ', '⁙', '҂', '|', '¦', '⸗', '҃', '҇', '·', '→', '⃝' ]
         textconfig:
             <<: *config
             extraPlugins: ["bbcode"]
-            toolbar: [ [ 'SpecialChar', 'Source', 'RemoveFormat' ] ]
+            toolbar: [ [ 'SpecialChar', 'RemoveFormat' ] ]
+        interpretation_html: &interpretation_config
+            <<: *config
+            toolbar: [ [ 'Undo', 'Redo', '-', 'Bold', 'Italic', 'Strike', 'Subscript', 'Superscript', '-', 'Link', 'Unlink', 'Quoteplugin', 'EpigraphySymbols', '-', 'RemoveFormat', 'Source' ] ]
+        interpretation_text: &interpretation_text_config
+            <<: *interpretation_config
+            extraPlugins: ["bbcode", "quoteplugin", "epigraphysymbols", "epigraphylink"]
+        interpretation_original_text:
+            <<: *interpretation_text_config
+            toolbar: [ [ 'EpigraphySymbols' ] ]
+            contentsCss: [ '/build/ckeditor/contents.css', '/build/ckeditor/inscription-text.css' ]
         searchconfig:
             <<: *config
             extraPlugins: ["bbcode"]

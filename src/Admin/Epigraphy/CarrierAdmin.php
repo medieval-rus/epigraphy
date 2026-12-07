@@ -160,6 +160,7 @@ final class CarrierAdmin extends AbstractEntityAdmin
     {
         $options = [
             'mapped' => false,
+                'disabled' => true,
             'required' => false,
             'label' => sprintf('%s (EN)', $fieldName),
             'data' => $this->getLocalizedTextValue($fieldName),
@@ -194,52 +195,7 @@ final class CarrierAdmin extends AbstractEntityAdmin
 
     private function storeLocalizedTexts(Carrier $carrier): void
     {
-        if (null === $carrier->getId()) {
-            return;
-        }
-
-        $entity = $this->getModelManager()->getEntityManager(LocalizedText::class);
-        $repository = $entity->getRepository(LocalizedText::class);
-        $form = $this->getForm();
-
-        foreach (array_keys(self::TRANSLATABLE_FIELDS) as $fieldName) {
-            $formFieldName = $this->getSubmittedTranslationFieldName($fieldName);
-            if (!$form->has($formFieldName)) {
-                continue;
-            }
-
-            $value = $form->get($formFieldName)->getData();
-            $trimmedValue = null === $value ? null : trim((string) $value);
-
-            $localizedText = $repository->findOneBy(
-                [
-                    'targetType' => LocalizedText::TARGET_CARRIER,
-                    'targetId' => (int) $carrier->getId(),
-                    'field' => $fieldName,
-                    'locale' => 'en',
-                ]
-            );
-
-            if (null === $trimmedValue || '' === $trimmedValue) {
-                if (null !== $localizedText) {
-                    $entity->remove($localizedText);
-                }
-                continue;
-            }
-
-            if (null === $localizedText) {
-                $localizedText = (new LocalizedText())
-                    ->setTargetType(LocalizedText::TARGET_CARRIER)
-                    ->setTargetId((int) $carrier->getId())
-                    ->setField($fieldName)
-                    ->setLocale('en');
-                $entity->persist($localizedText);
-            }
-
-            $localizedText->setValue($trimmedValue);
-        }
-
-        $entity->flush();
+        // English localizations are frozen during the full local transfer.
     }
 
     private function getSubmittedTranslationFieldName(string $fieldName): string

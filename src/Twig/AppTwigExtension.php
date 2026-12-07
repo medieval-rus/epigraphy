@@ -54,7 +54,15 @@ final class AppTwigExtension extends AbstractExtension
         return [
             new TwigFunction('localizedText', [$this, 'localizedText']),
             new TwigFunction('localizedName', [$this, 'localizedName']),
+            new TwigFunction('hasCardContent', [self::class, 'hasCardContent']),
         ];
+    }
+
+    public static function hasCardContent(string $html): bool
+    {
+        $text = html_entity_decode(strip_tags($html, '<img><svg><iframe><video><audio>'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim($html) !== '-' && preg_match('/[^\s\p{Z}\x{200B}\x{FEFF}]/u', $text) === 1;
     }
 
     public function translateWithContext(

@@ -20,16 +20,191 @@
  */
 
 import $ from 'jquery';
+import './reading-preferences';
+
+// Keep the original stored markup when an editor was not changed.
+if (window.CKEDITOR) {
+    window.CKEDITOR.on('instanceCreated', (event) => {
+        const editor = event.editor;
+        const field = editor.element && editor.element.$;
+        const isEpigraphicText = field && field.hasAttribute('data-epigraphic-text');
+        if (!field || (!isEpigraphicText && !$(field).closest('.inscription-edit-form').length)) {
+            return;
+        }
+
+        editor.on('instanceReady', () => {
+            if (isEpigraphicText) {
+                // The public transcription renderer expects plain text and epigraphic notation.
+                ['bold', 'italic', 'strike', 'subscript', 'superscript', 'link', 'unlink', 'quoteplugin'].forEach(name => {
+                    const command = editor.getCommand(name);
+                    command.on('state', () => command.disable());
+                    command.disable();
+                });
+            } else {
+                const editable = editor.editable();
+                if (editable) {
+                    editable.$.addEventListener('input', (inputEvent) => {
+                        if (!inputEvent.isComposing) {
+                            formatEditorQuotes(editor, inputEvent.data === "'");
+                        }
+                    });
+                    editable.$.addEventListener('compositionend', () => formatEditorQuotes(editor));
+                }
+                editor.on('blur', () => {
+                    if (editor.checkDirty() || editor.eomrProgrammaticChange) {
+                        formatEditorQuotes(editor);
+                    }
+                });
+            }
+            const updateElement = editor.updateElement;
+            editor.updateElement = function () {
+                if (editor.checkDirty() || editor.eomrProgrammaticChange) {
+                    if (!isEpigraphicText) {
+                        formatEditorQuotes(editor);
+                    }
+                    return updateElement.apply(editor, arguments);
+                }
+            };
+        });
+    });
+}
+
+function formatEditorQuotes(editor, skipSingleQuotes = false)
+{
+    const editable = editor.editable();
+    if (!editable || editor.mode !== 'wysiwyg') {
+        return;
+    }
+
+    let text = '';
+    const positions = [];
+    const nodes = [];
+    const blockElements = new Set(['P', 'DIV', 'BR', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+    const addBoundary = () => {
+        text += '\n';
+        positions.push(null);
+    };
+    const visit = (node) => {
+        if (node.nodeType === 3) {
+            const characters = node.nodeValue.split('');
+            nodes.push({node, characters});
+            characters.forEach((character, index) => {
+                text += character;
+                positions.push({characters, index});
+            });
+        } else if (node.nodeType === 1) {
+            if (['CODE', 'PRE', 'SCRIPT', 'STYLE'].includes(node.tagName) || node.getAttribute('contenteditable') === 'false') {
+                addBoundary();
+                return;
+            }
+            const isBlock = blockElements.has(node.tagName);
+            if (isBlock) addBoundary();
+            Array.from(node.childNodes).forEach(visit);
+            if (isBlock) addBoundary();
+        }
+    };
+    visit(editable.$);
+
+    const replacements = [];
+    const quotePairs = /(^|[\s([{—–])(["'])([^\n]+?)\2(?=$|[\s.,;:!?…\)\]}])/g;
+    let match;
+    while ((match = quotePairs.exec(text)) !== null) {
+        if (skipSingleQuotes && match[2] === "'") {
+            continue;
+        }
+        const opening = match.index + match[1].length;
+        const closing = match.index + match[0].length - 1;
+        if (positions[opening] && positions[closing]) {
+            replacements.push([positions[opening], match[2] === '"' ? '«' : '‘']);
+            replacements.push([positions[closing], match[2] === '"' ? '»' : '’']);
+        }
+    }
+    if (!replacements.length) {
+        return;
+    }
+
+    const selection = editable.$.ownerDocument.getSelection();
+    const savedSelection = selection && selection.rangeCount && editable.$.contains(selection.anchorNode)
+        && editable.$.contains(selection.focusNode)
+        ? {anchorNode: selection.anchorNode, anchorOffset: selection.anchorOffset, focusNode: selection.focusNode, focusOffset: selection.focusOffset}
+        : null;
+    editor.fire('saveSnapshot');
+    replacements.forEach(([position, replacement]) => { position.characters[position.index] = replacement; });
+    nodes.forEach(({node, characters}) => {
+        const value = characters.join('');
+        if (node.nodeValue !== value) node.nodeValue = value;
+    });
+    if (savedSelection) {
+        selection.setBaseAndExtent(savedSelection.anchorNode, savedSelection.anchorOffset, savedSelection.focusNode, savedSelection.focusOffset);
+    }
+    editor.fire('saveSnapshot');
+    editor.fire('change');
+}
 
 $(() => {
-    createCheckboxes();
-    copyValuesFromZeroRowToInterpretation();
-    forwardChangesFromInterpretationToZeroRow();
-    forwardChangesFromZeroRowToInterpretation();
+    initializeEnglishFieldsToggle();
+    initializeInterpretationIdentificationLock();
+
     initializeAutoTranslateButtons();
     initializeTranslateAllAction();
     initializeEpidocDraftEditor();
 });
+
+function initializeInterpretationIdentificationLock()
+{
+    const update = (authorship) => {
+        const prefix = authorship.name.replace(/\[authorship\]$/, '');
+        const locked = authorship.value === 'collective';
+        $(authorship.form).find('[data-interpretation-identification]').each((index, field) => {
+            if (field.name !== prefix + '[' + field.getAttribute('data-interpretation-identification') + ']') return;
+            if (field.disabled !== locked) {
+                field.disabled = locked;
+                // Refresh the existing Select2 control without changing the selected value.
+                if (field.tagName === 'SELECT') $(field).trigger('change.select2');
+            }
+        });
+    };
+    const updateAll = () => $('[data-interpretation-authorship]').each((index, field) => update(field));
+    $('body').on('change', '[data-interpretation-authorship]', (event) => update(event.target));
+    updateAll();
+    // Sonata can add a new interpretation or replace its collection through AJAX.
+    new MutationObserver(updateAll).observe(document.body, {childList: true, subtree: true});
+}
+
+function initializeEnglishFieldsToggle()
+{
+    const englishSelector = '[data-english-description-archive], [data-auto-translate-target-locale="en"], [name*="[localizedEn"]';
+    const localeSelector = 'select[name*="[translations]"][name$="[locale]"]';
+    const updateForms = () => {
+        $('form[role="form"]').each((index, element) => {
+            const form = $(element);
+            const ownField = (index, field) => field.closest('form') === element;
+            const englishFields = form.find(englishSelector).filter(ownField);
+            const locales = form.find(localeSelector).filter(ownField);
+            if (englishFields.length === 0 && locales.length === 0) {
+                return;
+            }
+
+            let toggle = form.children('.admin-english-toggle').find('[data-show-english-fields]');
+            if (toggle.length === 0) {
+                toggle = $('<input>', {type: 'checkbox', 'data-show-english-fields': ''});
+                form.prepend($('<label>', {class: 'admin-english-toggle'})
+                    .append(toggle, document.createTextNode(' Показать английские поля')));
+            }
+
+            const hidden = !toggle.prop('checked');
+            englishFields.closest('.form-group').toggleClass('english-field-hidden', hidden);
+            locales.each((index, locale) => {
+                const row = locale.closest('.sonata-collection-row');
+                $(row).toggleClass('english-field-hidden', hidden && locale.value === 'en');
+            });
+        });
+    };
+
+    $('body').on('change', '[data-show-english-fields], ' + localeSelector, updateForms);
+    updateForms();
+    new MutationObserver(updateForms).observe(document.body, {childList: true, subtree: true});
+}
 
 function initializeEpidocDraftEditor()
 {
@@ -149,111 +324,6 @@ function getEpidocDraftTemplate()
     </body>
   </text>
 </TEI>`;
-}
-
-function createCheckboxes() {
-
-    $('body').find('[data-zero-row-part]').each((index, dom) => {
-
-        const element = $(dom);
-
-        const zeroRowFieldName = element.attr('data-zero-row-part');
-
-        const checkboxElement = $('<div/>')
-            .append(
-                $('<div/>')
-                    .addClass('form-group')
-                    .append(
-                        $('<div/>')
-                            .append(
-                                $('<div/>')
-                                    .addClass('checkbox')
-                                    .append(
-                                        $('<label/>')
-                                            .append(
-                                                $(`<input type="checkbox" data-zero-row-part-checkbox="${zeroRowFieldName}"/>`),
-                                                $('<span class="control-label__text">Часть актуальной информации</span>')
-                                            )
-                                    )
-                            )
-                    )
-            );
-
-        checkboxElement.insertAfter(element.parent().parent().parent());
-    });
-}
-
-function copyValuesFromZeroRowToInterpretation()
-{
-    $('body').find('[data-zero-row-references]').each((index, dom) => {
-        copySingleValueFromZeroRowToInterpretation(dom);
-    });
-}
-
-function forwardChangesFromInterpretationToZeroRow()
-{
-    $('body').on('change', '[data-zero-row-part-checkbox]', (event) => {
-
-        const checkboxElement = $(event.target);
-
-        const checkboxRowElement = checkboxElement.parent().parent().parent().parent().parent();
-
-        const interpretationElement = checkboxRowElement.parent().parent().parent().parent().parent().parent();
-
-        const interpretationId = parseInt(
-            interpretationElement.find('[data-interpretation-id]').attr('data-interpretation-id')
-        );
-
-        // update zero row on the client if interpretation already exists
-        // (for newly created interpretations these checkboxes are handled by server)
-        if (!Number.isNaN(interpretationId)) {
-            const isChecked = event.target.checked;
-
-            const zeroRowFieldName = checkboxElement.attr('data-zero-row-part-checkbox');
-
-            const inscriptionFormElement = interpretationElement.closest('form');
-
-            const zeroRowFieldElement = inscriptionFormElement
-                .find('select[data-zero-row-references="' + zeroRowFieldName+'"]');
-
-            const optionToChange = zeroRowFieldElement.find('option[value="' + interpretationId + '"]');
-
-            optionToChange[0].selected = isChecked;
-        }
-    });
-}
-
-function forwardChangesFromZeroRowToInterpretation()
-{
-    $('[data-zero-row-references]').on('change', (event) => {
-        copySingleValueFromZeroRowToInterpretation(event.target)
-    });
-}
-
-function copySingleValueFromZeroRowToInterpretation(selectDom)
-{
-    const selectElement = $(selectDom);
-    const zeroRowFieldName = selectElement.attr('data-zero-row-references');
-
-    const inscriptionFormElement = selectElement.closest('form');
-
-    const interpretationsOptionsDom = selectDom.options;
-
-    for (let index = 0; index < interpretationsOptionsDom.length; index++) {
-        const interpretationOption = interpretationsOptionsDom[index];
-
-        const interpretationId = interpretationOption.value;
-        const isInterpretationSelected = interpretationOption.selected;
-
-        const interpretationElement = inscriptionFormElement
-            .find('[data-interpretation-id="' + interpretationId + '"]')
-            .parent().parent().parent().parent().parent().parent().parent();
-
-        const interpretationCheckboxElement = interpretationElement
-            .find('[data-zero-row-part-checkbox="' + zeroRowFieldName + '"]');
-
-        interpretationCheckboxElement[0].checked = isInterpretationSelected;
-    }
 }
 
 function initializeAutoTranslateButtons()
@@ -423,6 +493,7 @@ function writeFieldValue(element, value)
 
     if (window.CKEDITOR && dom.id && window.CKEDITOR.instances[dom.id]) {
         const editor = window.CKEDITOR.instances[dom.id];
+        editor.eomrProgrammaticChange = true;
         if (editor.status === 'ready') {
             return new Promise((resolve) => {
                 let resolved = false;

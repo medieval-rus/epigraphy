@@ -13,5 +13,11 @@
         };
     </script>
     {% endautoescape %}
-    {{ parent () }}
+    {% if admin.code == 'admin.inscription' %}
+        <div class="inscription-edit-form">
+            {{ parent() }}
+        </div>
+    {% else %}
+        {{ parent() }}
+    {% endif %}
 {% endblock %}

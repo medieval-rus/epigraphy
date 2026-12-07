@@ -60,6 +60,7 @@ final class CarrierCategoryAdmin extends AbstractNamedEntityAdmin
                     'translations',
                     [
                         'entry_type' => CarrierCategoryTranslationType::class,
+                        'disabled' => true,
                         'allow_add' => true,
                         'allow_delete' => true,
                         'delete_empty' => true,

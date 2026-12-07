@@ -1,0 +1,88 @@
+{# Display numbers are generated again for every render, including Sonata's AJAX additions. #}
+{% macro field_rows(fields, entry, collection_id) %}
+    {% for field_name, form_field_name in fields %}
+        <div class="sonata-ba-field-{{ collection_id }}-{{ field_name }}">
+            {{ form_row(entry.children[form_field_name]) }}
+        </div>
+    {% endfor %}
+{% endmacro %}
+
+{% set is_image = associationAdmin.code == 'admin.inscription_media' %}
+{% set basic_reading_fields = ['text', 'textFirst', 'translation', 'translationFirst', 'localizedEn__interpretation__text', 'localizedEn____interpretation____text', 'localizedEn__interpretation__translation', 'localizedEn____interpretation____translation'] %}
+<div class="sonata-ba-tabs">
+    {% for nested_group_field in form.children %}
+        {% set entry_index = loop.index %}
+        {% set active_group = associationAdmin.formgroups|keys|first %}
+        {% if not is_image %}
+            {% for name, form_group in associationAdmin.formgroups %}
+                {% if form_group.fields.text is defined %}
+                    {% set active_group = name %}
+                {% endif %}
+            {% endfor %}
+            {% for name, form_group in associationAdmin.formgroups %}
+                {% for form_field_name in form_group.fields %}
+                    {% if nested_group_field.children[form_field_name] is defined and nested_group_field.children[form_field_name].vars.errors|length %}
+                        {% set active_group = name %}
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        {% endif %}
+        <div>
+            <div class="nav-tabs-custom inscription-image-entry">
+                <h4 class="inscription-entry-heading">{{ is_image ? 'Изображение' : 'Интерпретация' }} {{ entry_index }}</h4>
+                {% if nested_group_field['_delete'] is defined %}
+                    {% include 'admin/inscription/delete_control.html.twig' with {delete_field: nested_group_field['_delete'], delete_label: is_image ? 'Удалить изображение' : 'Удалить интерпретацию'} %}
+                {% endif %}
+                {% if not is_image %}
+                    <ul class="nav nav-tabs">
+                        {% for name, form_group in associationAdmin.formgroups %}
+                            <li class="{% if name == active_group %}active{% endif %}">
+                                <a href="#{{ id }}_{{ entry_index }}_{{ loop.index }}" data-toggle="tab">
+                                    <i class="icon-exclamation-sign has-errors hide"></i>
+                                    {% if form_group.translation_domain is defined and form_group.translation_domain is same as(false) %}
+                                        {{ form_group.label }}
+                                    {% else %}
+                                        {{ form_group.label|trans({}, form_group.translation_domain ?? associationAdmin.translationDomain) }}
+                                    {% endif %}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                <div class="tab-content">
+                    {% for name, form_group in associationAdmin.formgroups %}
+                        <div class="tab-pane{% if name == active_group %} active{% endif %}" id="{{ id }}_{{ entry_index }}_{{ loop.index }}">
+                            <fieldset>
+                                <div class="sonata-ba-collapsed-fields">
+                                    {% set fields = form_group.fields|filter(form_field_name => nested_group_field.children[form_field_name] is defined) %}
+                                    {% if not is_image and form_group.fields.text is defined %}
+                                        {{ _self.field_rows(fields|filter(form_field_name => form_field_name in basic_reading_fields), nested_group_field, id) }}
+                                        {% set extra_fields = fields|filter(form_field_name => form_field_name not in basic_reading_fields) %}
+                                        {% set has_extra_errors = false %}
+                                        {% for form_field_name in extra_fields %}
+                                            {% if nested_group_field.children[form_field_name].vars.errors|length %}
+                                                {% set has_extra_errors = true %}
+                                            {% endif %}
+                                        {% endfor %}
+                                        <details class="interpretation-extra-fields"{% if has_extra_errors %} open{% endif %}>
+                                            <summary class="btn btn-default btn-sm">
+                                                <span class="interpretation-extra-show">Показать остальные поля</span>
+                                                <span class="interpretation-extra-hide">Скрыть остальные поля</span>
+                                            </summary>
+                                            <div class="interpretation-extra-content">
+                                                {{ _self.field_rows(extra_fields, nested_group_field, id) }}
+                                            </div>
+                                        </details>
+                                    {% else %}
+                                        {{ _self.field_rows(fields, nested_group_field, id) }}
+                                    {% endif %}
+                                </div>
+                            </fieldset>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% set dummy = nested_group_field.setrendered %}
+        </div>
+    {% endfor %}
+</div>

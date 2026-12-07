@@ -1,0 +1,34 @@
+<table class="table table-bordered">
+    <thead><tr>
+        {% for field_name, nested_field in form.children|first.children %}
+            {% if field_name == '_delete' %}
+                <th>{{ 'action_delete'|trans({}, 'SonataAdminBundle') }}</th>
+            {% else %}
+                <th{% if nested_field.vars.required|default(false) %} class="required"{% endif %}{% if nested_field.vars.attr.hidden|default(false) %} style="display:none;"{% endif %}>
+                    {% if nested_field.vars.translation_domain is same as(false) %}{{ nested_field.vars.label }}{% else %}
+                        {% set translationDomain = nested_field.vars.translation_domain|default(nested_field.vars.sonata_admin.admin.translationDomain|default(null)) %}
+                        {{ nested_field.vars.label|trans({}, translationDomain) }}
+                    {% endif %}
+                </th>
+            {% endif %}
+        {% endfor %}
+    </tr></thead>
+    <tbody class="sonata-ba-tbody">
+        {% for nested_group_field in form.children %}
+            <tr>
+                {% for field_name, nested_field in nested_group_field.children %}
+                    <td class="sonata-ba-td-{{ id }}-{{ field_name }} form-group control-group{% if nested_field.vars.errors|default(false) %} error has-error sonata-ba-field-error{% endif %}{% if field_name == '_delete' %} inscription-delete-cell{% endif %}"{% if nested_field.vars.attr.hidden|default(false) %} style="display:none;"{% endif %}>
+                        {% if field_name == '_delete' %}
+                            {% include 'admin/inscription/delete_control.html.twig' with {delete_field: nested_field} %}
+                        {% elseif sonata_admin.field_description.associationadmin.formfielddescriptions[field_name] is defined %}
+                            {{ form_widget(nested_field) }}{{ form_help(nested_field) }}{% do nested_group_field.setRendered %}
+                        {% else %}
+                            {{ form_widget(nested_field) }}
+                        {% endif %}
+                        {% if nested_field.vars.errors|default(false) %}<div class="help-block help-inline sonata-ba-field-error-messages">{{ form_errors(nested_field) }}</div>{% endif %}
+                    </td>
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

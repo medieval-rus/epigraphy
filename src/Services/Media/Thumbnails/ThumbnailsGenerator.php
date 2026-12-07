@@ -47,7 +47,8 @@ final class ThumbnailsGenerator implements ThumbnailsGeneratorInterface
         HttpClientInterface $httpClient,
         string $thumbnailsDirectory,
         array $thumbnailsPolicies,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private \App\DataStorage\LocalMediaStorage $localStorage
     ) {
         $this->httpClient = $httpClient;
         $this->thumbnailsDirectory = $thumbnailsDirectory;
@@ -207,7 +208,7 @@ final class ThumbnailsGenerator implements ThumbnailsGeneratorInterface
         try {
             $this->ensureDirectoryExists();
 
-            $imagick = new Imagick($file->getUrl());
+            $imagick = new Imagick($this->localStorage->getPath($file) ?? $file->getUrl());
 
             if ($imagick->getImageWidth() > $imagick->getImageHeight()) {
                 $thumbnailWidth = $preset['max-dimension'];
@@ -233,6 +234,12 @@ final class ThumbnailsGenerator implements ThumbnailsGeneratorInterface
 
     private function handleRaw(File $file, string $pathToThumbnail): void
     {
+        $this->ensureDirectoryExists();
+        $localPath = $this->localStorage->getPath($file);
+        if ($localPath) {
+            if (!copy($localPath, $pathToThumbnail)) { throw new RuntimeException('Cannot copy local thumbnail.'); }
+            return;
+        }
         $response = $this->httpClient->request('GET', $file->getUrl(), ['timeout' => 60]);
 
         file_put_contents($pathToThumbnail, $response->toStream());

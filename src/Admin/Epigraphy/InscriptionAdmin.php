@@ -29,6 +29,7 @@ use App\Admin\AbstractEntityAdmin;
 use App\DataStorage\DataStorageManagerInterface;
 use App\Persistence\Entity\Epigraphy\LocalizedText;
 use App\Persistence\Entity\Epigraphy\Interpretation;
+use App\Persistence\Entity\Epigraphy\Inscription;
 use App\Persistence\Entity\Media\File;
 use Doctrine\ORM\EntityRepository;
 use Knp\Menu\ItemInterface;
@@ -68,7 +69,6 @@ final class InscriptionAdmin extends AbstractEntityAdmin
     ];
 
     private const INTERPRETATION_TRANSLATABLE_FIELDS = [
-        'comment' => CKEditorType::class,
         'origin' => CKEditorType::class,
         'placeOnCarrier' => CKEditorType::class,
         'interpretationComment' => CKEditorType::class,
@@ -117,7 +117,6 @@ final class InscriptionAdmin extends AbstractEntityAdmin
     {
         if ('edit' === $action) {
             $buttonList['clone'] = ['template' => 'admin/clone_button.html.twig'];
-            $buttonList['translateAllInscription'] = ['template' => 'admin/translate_all_inscription_button.html.twig'];
         }
 
         return $buttonList;
@@ -135,341 +134,84 @@ final class InscriptionAdmin extends AbstractEntityAdmin
 
     protected function configureFormFields(FormMapper $formMapper): void
     {
+        $formMapper->tab('Справочная информация')->with('Сведения о надписи', ['label' => false, 'class' => 'col-md-12 inscription-tab-fields']);
+        $referenceFields = [
+            'number' => 'Номер',
+            'carrier' => 'Носитель',
+            'contentCategories' => 'Категория по содержанию',
+            'description' => 'Содержание',
+            'alphabets' => 'Алфавит',
+            'conventionalDate' => 'Датировка',
+            'writingMethods' => 'Способ нанесения',
+            'preservationState' => 'Состояние сохранности',
+            'isShownOnSite' => 'Показывать на сайте',
+            'isPartOfCorpus' => 'Часть корпуса',
+            'rssdaRender' => '3D модель',
+        ];
+        foreach ($referenceFields as $field => $label) {
+            if (in_array($field, ['contentCategories', 'alphabets', 'writingMethods'], true)) {
+                $formMapper->add($field, ModelType::class, $this->createManyToManyFormOptions('zeroRow.'.$field, ['label' => $label]));
+            } elseif ($field === 'description') {
+                $formMapper->add($field, TextareaType::class, ['label' => $label, 'required' => false]);
+            } else {
+                $options = ['label' => $label];
+                if ($field === 'preservationState') { $options['required'] = false; }
+                $formMapper->add($field, null, $this->createFormOptions($field, $options));
+            }
+        }
+        $formMapper->end()->end()->tab('Описательная информация')->with('Описания и источники', ['label' => false, 'class' => 'col-md-12 inscription-tab-fields']);
+        $descriptionFields = array_flip(Inscription::DESCRIPTION_FIELDS);
+        $descriptionFields = ['comment' => $descriptionFields['comment']] + $descriptionFields;
+        foreach ($descriptionFields as $field => $label) {
+            if ($field === 'nonStratigraphicalDate') {
+                $formMapper->add('dateInText', CKEditorType::class, ['label' => 'Дата в тексте', 'required' => false, 'autoload' => false]);
+            }
+            $formMapper->add($field, CKEditorType::class, ['label' => $label, 'required' => false, 'autoload' => false]);
+        }
+        // Preserve the full transfer's original English IDs as read-only controls.
+        foreach (self::INSCRIPTION_TRANSLATABLE_FIELDS as $field => $type) {
+            $formMapper->add($this->getTranslationFieldName(LocalizedText::TARGET_INSCRIPTION, $field), $type, $this->createTranslationFieldOptions(LocalizedText::TARGET_INSCRIPTION, $field));
+        }
+        foreach (self::ZERO_ROW_TRANSLATABLE_FIELDS as $field => $type) {
+            if (in_array($field, Interpretation::READING_FIELDS, true)) { continue; }
+            $formMapper->add($this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, $field), $type, $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, $field));
+        }
+        $formMapper->end()->end()->tab('Медиафайлы')->with('Изображения', ['label' => false, 'class' => 'col-md-12 inscription-tab-fields']);
+        $formMapper->add('media', CollectionType::class, ['label' => false, 'required' => false, 'by_reference' => false, 'btn_add' => 'Новое изображение', 'btn_translation_domain' => false], ['edit' => 'inline', 'inline' => 'natural', 'admin_code' => 'admin.inscription_media']);
+        $formMapper->end()->end()->tab($this->getTabLabel('interpretations'))->with($this->getSectionLabel('interpretations'), ['label' => false, 'class' => 'col-md-12 inscription-tab-fields']);
+        // Keep existing English fields bound to their original records during the language freeze.
+        foreach (Interpretation::READING_FIELDS as $field) {
+            $formMapper->add($this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, $field), CKEditorType::class, $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, $field));
+        }
         $formMapper
-            ->tab($this->getTabLabel('common'))
-                ->with($this->getSectionLabel('common'))
-                    ->add('conventionalDate', null, $this->createFormOptions('conventionalDate'))
-                    ->add('dateExplanation', CKEditorType::class, $this->createFormOptions('dateExplanation', ['autoload' => false, 'required' => false]))
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_INSCRIPTION, 'dateExplanation'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_INSCRIPTION, 'dateExplanation')
-                    )
-                    ->add('carrier', null, $this->createFormOptions('carrier'))
-                    ->add('comment', CKEditorType::class, $this->createFormOptions('comment', ['autoload' => false, 'required' => false]))
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_INSCRIPTION, 'comment'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_INSCRIPTION, 'comment')
-                    )
-                    ->add('rssdaRender', null, $this->createFormOptions('rssdaRender'))
-                    ->add('isShownOnSite', null, $this->createFormOptions('isShownOnSite'))
-                    ->add('isPartOfCorpus', null, $this->createFormOptions('isPartOfCorpus'))
-                ->end()
-            ->end()
-            ->tab($this->getTabLabel('actualResearchInformation'))
-                ->with($this->getSectionLabel('zeroRowMaterialAspect'), ['class' => 'col-md-6'])
-                    ->add(
-                        'zeroRow.placeOnCarrier',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.placeOnCarrier', ['autoload' => false, 'required' => false])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'placeOnCarrier'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'placeOnCarrier')
-                    )
-                    ->add(
-                        'zeroRow.placeOnCarrierReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('placeOnCarrierReferences')
-                    )
-                    ->add(
-                        'zeroRow.writingMethods',
-                        ModelType::class,
-                        $this->createManyToManyFormOptions('zeroRow.writingMethods')
-                    )
-                    ->add(
-                        'zeroRow.writingMethodsReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('writingMethodsReferences')
-                    )
-                    ->add(
-                        'zeroRow.preservationStates',
-                        ModelType::class,
-                        $this->createManyToManyFormOptions('zeroRow.preservationStates')
-                    )
-                    ->add(
-                        'zeroRow.preservationStatesReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('preservationStatesReferences')
-                    )
-                ->end()
-                ->with($this->getSectionLabel('zeroRowLinguisticAspect'), ['class' => 'col-md-6'])
-                    ->add(
-                        'zeroRow.alphabets',
-                        ModelType::class,
-                        $this->createManyToManyFormOptions('zeroRow.alphabets')
-                    )
-                    ->add(
-                        'zeroRow.alphabetsReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('alphabetsReferences')
-                    )
-                    ->add(
-                        'zeroRow.text',
-                        CKEditorType::class,
-                        $this->createFormOptions(
-                            'zeroRow.text',
-                            ['autoload' => false, 'required' => false, 'config_name' => 'textconfig']
-                        )
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'text'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'text')
-                    )
-                    ->add(
-                        'zeroRow.textReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('textReferences')
-                    )
-                    ->add(
-                        'zeroRow.interpretationComment',
-                        CKEditorType::class,
-                        $this->createFormOptions(
-                            'zeroRow.interpretationComment',
-                            ['autoload' => false, 'required' => false]
-                        )
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'interpretationComment'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'interpretationComment')
-                    )
-                    ->add(
-                        'zeroRow.interpretationCommentReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('interpretationCommentReferences')
-                    )
-                    ->add(
-                        'zeroRow.transliteration',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.transliteration', ['autoload' => false, 'required' => false, 'config_name' => 'textconfig'])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'transliteration'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'transliteration')
-                    )
-                    ->add(
-                        'zeroRow.transliterationReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('transliterationReferences')
-                    )
-                    ->add(
-                        'zeroRow.reconstruction',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.reconstruction', ['autoload' => false, 'required' => false, 'config_name' => 'textconfig'])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'reconstruction'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'reconstruction')
-                    )
-                    ->add(
-                        'zeroRow.reconstructionReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('reconstructionReferences')
-                    )
-                    ->add(
-                        'zeroRow.normalization',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.normalization', ['autoload' => false, 'required' => false, 'config_name' => 'textconfig'])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'normalization'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'normalization')
-                    )
-                    ->add(
-                        'zeroRow.normalizationReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('normalizationReferences')
-                    )
-                    ->add(
-                        'zeroRow.translation',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.translation', ['autoload' => false, 'required' => false])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'translation'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'translation')
-                    )
-                    ->add(
-                        'zeroRow.translationReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('translationReferences')
-                    )
-                    ->add(
-                        'zeroRow.contentCategories',
-                        ModelType::class,
-                        $this->createManyToManyFormOptions('zeroRow.contentCategories')
-                    )
-                    ->add(
-                        'zeroRow.contentCategoriesReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('contentCategoriesReferences')
-                    )
-                    ->add(
-                        'zeroRow.description',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.description', ['autoload' => false, 'required' => false, 'config_name' => 'textconfig'])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'description'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'description')
-                    )
-                    ->add(
-                        'zeroRow.descriptionReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('descriptionReferences')
-                    )
-                ->end()
-                ->with($this->getSectionLabel('zeroRowHistoricalAspect'), ['class' => 'col-md-6'])
-                    ->add(
-                        'zeroRow.dateInText',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.dateInText', ['autoload' => false, 'required' => false])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'dateInText'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'dateInText')
-                    )
-                    ->add(
-                        'zeroRow.dateInTextReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('dateInTextReferences')
-                    )
-                    ->add(
-                        'zeroRow.nonStratigraphicalDate',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.nonStratigraphicalDate', ['autoload' => false, 'required' => false])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'nonStratigraphicalDate'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'nonStratigraphicalDate')
-                    )
-                    ->add(
-                        'zeroRow.nonStratigraphicalDateReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('nonStratigraphicalDateReferences')
-                    )
-                    ->add(
-                        'zeroRow.historicalDate',
-                        CKEditorType::class,
-                        $this->createFormOptions('zeroRow.historicalDate', ['autoload' => false, 'required' => false])
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'historicalDate'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'historicalDate')
-                    )
-                    ->add(
-                        'zeroRow.historicalDateReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('historicalDateReferences')
-                    )
-                    ->add(
-                        'zeroRow.origin',
-                        CKEditorType::class,
-                        $this->createFormOptions(
-                            'zeroRow.origin',
-                            ['required' => false, 'autoload' => false]
-                        )
-                    )
-                    ->add(
-                        $this->getTranslationFieldName(LocalizedText::TARGET_ZERO_ROW, 'origin'),
-                        CKEditorType::class,
-                        $this->createTranslationFieldOptions(LocalizedText::TARGET_ZERO_ROW, 'origin')
-                    )
-                    ->add(
-                        'zeroRow.originReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('originReferences')
-                    )
-                ->end()
-                ->with($this->getSectionLabel('zeroRowMedia'), ['class' => 'col-md-6'])
-                    ->add(
-                        'zeroRow.photos',
-                        EntityType::class,
-                        $this->createManyToManyFormOptions(
-                            'zeroRow.photos',
-                            [
-                                'class' => File::class,
-                                'choice_filter' => $this->dataStorageManager->getFolderFilter('photo'),
-                                'query_builder' => $this->dataStorageManager->getQueryBuilder(),
-                            ]
-                        )
-                    )
-                    ->add(
-                        'zeroRow.photosReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('photosReferences')
-                    )
-                    ->add(
-                        'zeroRow.drawings',
-                        EntityType::class,
-                        $this->createManyToManyFormOptions(
-                            'zeroRow.drawings',
-                            [
-                                'class' => File::class,
-                                'choice_filter' => $this->dataStorageManager->getFolderFilter('drawing'),
-                                'query_builder' => $this->dataStorageManager->getQueryBuilder(),
-                            ]
-                        )
-                    )
-                    ->add(
-                        'zeroRow.drawingsReferences',
-                        EntityType::class,
-                        $this->createLabeledReferencesFormOptions('drawingsReferences')
-                    )
-                ->end()
-            ->end()
-            ->tab($this->getTabLabel('interpretations'))
-                ->with($this->getSectionLabel('interpretations'))
-                    ->add(
-                        'interpretations',
-                        CollectionType::class,
-                        $this->createFormOptions('interpretations', ['required' => false]),
-                        [
-                            'edit' => 'inline',
-                            'admin_code' => 'admin.interpretation',
-                            'query_builder' => function (EntityRepository $entityRepository) {
-                                return $entityRepository
-                                    ->createQueryBuilder('interp')
-                                    ->leftJoin('interp.source', 'src')
-                                    ->orderBy('src.year', 'DESC');
-                            }
-                        ]
-                    )
-                ->end()
-            ->end()
-            ->tab($this->getTabLabel('criticalApparatus'))
-                ->with($this->getSectionLabel('criticalApparatus'))
-                    ->add(
-                        'epidocXml',
-                        TextareaType::class,
-                        $this->createFormOptions(
-                            'epidocXml',
-                            [
-                                'required' => false,
-                                'help' => 'form.inscription.help.epidocXml',
-                                'attr' => [
-                                    'data-epidoc-draft-editor' => 'true',
-                                    'spellcheck' => 'false',
-                                    'rows' => 24,
-                                ],
-                            ]
-                        )
-                    )
-                ->end()
-            ->end()
-        ;
+            ->add('interpretations', CollectionType::class, $this->createFormOptions('interpretations', ['label' => false, 'required' => false, 'by_reference' => false]), ['edit' => 'inline', 'admin_code' => 'admin.interpretation'])
+            ->end()->end()->tab($this->getTabLabel('criticalApparatus'))->with($this->getSectionLabel('criticalApparatus'), ['label' => false, 'class' => 'col-md-12 inscription-tab-fields'])
+            ->add('epidocXml', TextareaType::class, $this->createFormOptions('epidocXml', ['required' => false, 'attr' => ['data-epidoc-draft-editor' => 'true', 'spellcheck' => 'false', 'rows' => 24]]))
+            ->end()->end();
+
+        $formMapper->getFormBuilder()->addEventListener(\Symfony\Component\Form\FormEvents::PRE_SUBMIT, static function (\Symfony\Component\Form\FormEvent $event): void {
+            $data = $event->getData();
+            if (!is_array($data) || !is_array($data['interpretations'] ?? null)) {
+                return;
+            }
+            $selected = [];
+            foreach ($data['interpretations'] as $entry) {
+                if (!is_array($entry)) {
+                    continue;
+                }
+                foreach (Interpretation::READING_FIELDS as $field) {
+                    if (!isset($entry[$field.'First']) || $entry[$field.'First'] === false) {
+                        continue;
+                    }
+                    if (isset($selected[$field])) {
+                        $event->getForm()->addError(new \Symfony\Component\Form\FormError('Для каждого поля можно выбрать только один вариант «Показывать первым».'));
+                        return;
+                    }
+                    $selected[$field] = true;
+                }
+            }
+        });
+
     }
 
     /**
@@ -550,6 +292,7 @@ final class InscriptionAdmin extends AbstractEntityAdmin
 
         $options = [
             'mapped' => false,
+                'disabled' => true,
             'required' => false,
             'label' => sprintf('%s (EN)', $fieldName),
             'data' => $this->getLocalizedTextValue($targetType, $fieldName),
@@ -575,6 +318,7 @@ final class InscriptionAdmin extends AbstractEntityAdmin
                 && in_array($fieldName, self::TEXTCONFIG_ZERO_ROW_FIELDS, true)
             ) {
                 $options['config_name'] = 'textconfig';
+                $options['enable'] = false;
             }
         }
 
@@ -645,132 +389,7 @@ final class InscriptionAdmin extends AbstractEntityAdmin
 
     private function storeLocalizedTexts($inscription): void
     {
-        if (null === $inscription || null === $inscription->getId()) {
-            return;
-        }
-
-        $targetIds = [
-            LocalizedText::TARGET_INSCRIPTION => $inscription->getId(),
-            LocalizedText::TARGET_ZERO_ROW => null === $inscription->getZeroRow() ? null : $inscription->getZeroRow()->getId(),
-        ];
-
-        $fieldsByTarget = [
-            LocalizedText::TARGET_INSCRIPTION => self::INSCRIPTION_TRANSLATABLE_FIELDS,
-            LocalizedText::TARGET_ZERO_ROW => self::ZERO_ROW_TRANSLATABLE_FIELDS,
-        ];
-
-        $entity = $this->getModelManager()->getEntityManager(LocalizedText::class);
-        $repository = $entity->getRepository(LocalizedText::class);
-        $form = $this->getForm();
-        $aiFlags = $this->extractAiFlagsFromRequest();
-
-        foreach ($fieldsByTarget as $targetType => $fields) {
-            $targetId = $targetIds[$targetType];
-            if (null === $targetId) {
-                continue;
-            }
-
-            foreach (array_keys($fields) as $fieldName) {
-                $formFieldName = $this->getSubmittedTranslationFieldName($targetType, $fieldName);
-                if (!$form->has($formFieldName)) {
-                    continue;
-                }
-
-                $value = $form->get($formFieldName)->getData();
-                $trimmedValue = null === $value ? null : trim((string) $value);
-
-                $localizedText = $repository->findOneBy(
-                    [
-                        'targetType' => $targetType,
-                        'targetId' => (int) $targetId,
-                        'field' => $fieldName,
-                        'locale' => 'en',
-                    ]
-                );
-
-                if (null === $trimmedValue || '' === $trimmedValue) {
-                    if (null !== $localizedText) {
-                        $entity->remove($localizedText);
-                    }
-                    continue;
-                }
-
-                if (null === $localizedText) {
-                    $localizedText = (new LocalizedText())
-                        ->setTargetType($targetType)
-                        ->setTargetId((int) $targetId)
-                        ->setField($fieldName)
-                        ->setLocale('en');
-                    $entity->persist($localizedText);
-                }
-
-                $localizedText->setValue($trimmedValue);
-                $localizedText->setIsAiGenerated(
-                    $this->resolveAiGeneratedFlag($aiFlags, $formFieldName, $localizedText->isAiGenerated())
-                );
-            }
-        }
-
-        if ($form->has('interpretations')) {
-            foreach ($form->get('interpretations') as $interpretationFormIndex => $interpretationForm) {
-                $interpretation = $interpretationForm->getData();
-
-                if (!$interpretation instanceof Interpretation || null === $interpretation->getId()) {
-                    continue;
-                }
-
-                $interpretationAiFlags = $aiFlags['interpretations'][$interpretationFormIndex] ?? [];
-                if (!is_array($interpretationAiFlags)) {
-                    $interpretationAiFlags = [];
-                }
-
-                foreach (array_keys(self::INTERPRETATION_TRANSLATABLE_FIELDS) as $fieldName) {
-                    $formFieldName = $this->getSubmittedTranslationFieldName(LocalizedText::TARGET_INTERPRETATION, $fieldName);
-                    if (!$interpretationForm->has($formFieldName)) {
-                        continue;
-                    }
-
-                    $value = $interpretationForm->get($formFieldName)->getData();
-                    $trimmedValue = null === $value ? null : trim((string) $value);
-
-                    $localizedText = $repository->findOneBy(
-                        [
-                            'targetType' => LocalizedText::TARGET_INTERPRETATION,
-                            'targetId' => (int) $interpretation->getId(),
-                            'field' => $fieldName,
-                            'locale' => 'en',
-                        ]
-                    );
-
-                    if (null === $trimmedValue || '' === $trimmedValue) {
-                        if (null !== $localizedText) {
-                            $entity->remove($localizedText);
-                        }
-                        continue;
-                    }
-
-                    if (null === $localizedText) {
-                        $localizedText = (new LocalizedText())
-                            ->setTargetType(LocalizedText::TARGET_INTERPRETATION)
-                            ->setTargetId((int) $interpretation->getId())
-                            ->setField($fieldName)
-                            ->setLocale('en');
-                        $entity->persist($localizedText);
-                    }
-
-                    $localizedText->setValue($trimmedValue);
-                    $localizedText->setIsAiGenerated(
-                        $this->resolveAiGeneratedFlag(
-                            $interpretationAiFlags,
-                            $formFieldName,
-                            $localizedText->isAiGenerated()
-                        )
-                    );
-                }
-            }
-        }
-
-        $entity->flush();
+        // English localizations are frozen during the full local transfer.
     }
 
     private function getSubmittedTranslationFieldName(string $targetType, string $fieldName): string

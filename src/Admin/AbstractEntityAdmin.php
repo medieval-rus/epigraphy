@@ -159,6 +159,7 @@ abstract class AbstractEntityAdmin extends AbstractAdmin
         return array_merge(
             [
                 'mapped' => false,
+                'disabled' => true,
                 'required' => false,
                 'label' => sprintf('%s (EN)', $fieldName),
                 'data' => $this->getLocalizedTextValueForTarget($targetType, $targetId, $fieldName),
@@ -221,63 +222,7 @@ abstract class AbstractEntityAdmin extends AbstractAdmin
 
     protected function storeLocalizedTextFieldsForTarget(string $targetType, ?int $targetId, array $fieldTypes): void
     {
-        if (null === $targetId) {
-            return;
-        }
-
-        $entityManager = $this->getLocalizedTextEntityManager();
-        $repository = $entityManager->getRepository(LocalizedText::class);
-        $form = $this->getForm();
-        $aiFlags = $this->extractLocalizedAiFlagsFromRequest();
-
-        foreach ($fieldTypes as $fieldName => $fieldType) {
-            $formFieldName = $this->getSubmittedLocalizedTextFieldNameForTarget($targetType, $fieldName);
-            if (!$form->has($formFieldName)) {
-                continue;
-            }
-
-            $storedValue = $this->normalizeLocalizedTextStoredValue(
-                $form->get($formFieldName)->getData(),
-                $fieldType
-            );
-
-            $localizedText = $repository->findOneBy(
-                [
-                    'targetType' => $targetType,
-                    'targetId' => $targetId,
-                    'field' => $fieldName,
-                    'locale' => 'en',
-                ]
-            );
-
-            if (null === $storedValue) {
-                if (null !== $localizedText) {
-                    $entityManager->remove($localizedText);
-                }
-                continue;
-            }
-
-            if (null === $localizedText) {
-                $localizedText = (new LocalizedText())
-                    ->setTargetType($targetType)
-                    ->setTargetId($targetId)
-                    ->setField($fieldName)
-                    ->setLocale('en');
-                $entityManager->persist($localizedText);
-            }
-
-            $localizedText
-                ->setValue($storedValue)
-                ->setIsAiGenerated(
-                    $this->resolveLocalizedAiGeneratedFlag(
-                        $aiFlags,
-                        $formFieldName,
-                        $localizedText->isAiGenerated()
-                    )
-                );
-        }
-
-        $entityManager->flush();
+        // English localizations are frozen during the full local transfer.
     }
 
     private function normalizeLocalizedTextStoredValue($value, string $fieldType): ?string

@@ -31,6 +31,8 @@ use Symfony\Component\Routing\Annotation\Route;
 use Sonata\AdminBundle\Controller\CRUDController;
 
 use App\Services\Search\FullTextSearchFactory;
+use App\Services\Search\FullTextIndexQuery;
+use Doctrine\DBAL\Connection;
 
 
 final class TntIndexController extends CRUDController
@@ -38,91 +40,18 @@ final class TntIndexController extends CRUDController
     /**
      * Public function for building a TNTSearch index.
      */
-    public function indexAction(FullTextSearchFactory $searchFactory): Response
+    public function indexAction(FullTextSearchFactory $searchFactory, Connection $connection): Response
     {
         $indexer = $searchFactory->createIndexer();
-        $indexer->query(<<<SQL
-SELECT
-  inscription.id,
-    CONCAT_WS(' ',
-    inscription.comment,
-    inscription.date_explanation,
-    zero_row.place_on_carrier,
-    zero_row.text,
-    zero_row.translation,
-    zero_row.transliteration,
-    zero_row.description,
-    zero_row.date_in_text,
-    zero_row.non_stratigraphical_date,
-    zero_row.reconstruction,
-    zero_row.normalization,
-    zero_row.interpretation_comment,
-    zero_row.origin,
-    carrier.find_circumstances,
-    carrier.characteristics,
-    carrier.individual_name,
-    carrier.stratigraphical_date,
-    carrier.material_description,
-    carrier.carrier_history,
-    carrier.storage_localization,
-    interpretation_content.content,
-    localized_inscription.content,
-    localized_carrier.content,
-    localized_zero_row.content,
-    localized_interpretation.content
-  ) AS content
-FROM inscription
-LEFT JOIN carrier ON inscription.carrier_id = carrier.id
-LEFT JOIN zero_row ON inscription.zero_row_id = zero_row.id
-LEFT JOIN (
-    SELECT i.inscription_id,
-           GROUP_CONCAT(
-               CONCAT_WS(' ',
-                   i.comment,
-                   i.place_on_carrier,
-                   i.text,
-                   i.translation,
-                   i.transliteration,
-                   i.description,
-                   i.date_in_text,
-                   i.non_stratigraphical_date,
-                   i.reconstruction,
-                   i.normalization,
-                   i.interpretation_comment,
-                   i.origin
-               )
-               SEPARATOR ' '
-           ) AS content
-    FROM interpretation i
-    GROUP BY i.inscription_id
-) interpretation_content ON interpretation_content.inscription_id = inscription.id
-LEFT JOIN (
-    SELECT target_id, GROUP_CONCAT(value SEPARATOR ' ') AS content
-    FROM localized_text
-    WHERE target_type = 'inscription' AND locale = 'en'
-    GROUP BY target_id
-) localized_inscription ON localized_inscription.target_id = inscription.id
-LEFT JOIN (
-    SELECT target_id, GROUP_CONCAT(value SEPARATOR ' ') AS content
-    FROM localized_text
-    WHERE target_type = 'carrier' AND locale = 'en'
-    GROUP BY target_id
-) localized_carrier ON localized_carrier.target_id = carrier.id
-LEFT JOIN (
-    SELECT target_id, GROUP_CONCAT(value SEPARATOR ' ') AS content
-    FROM localized_text
-    WHERE target_type = 'zero_row' AND locale = 'en'
-    GROUP BY target_id
-) localized_zero_row ON localized_zero_row.target_id = zero_row.id
-LEFT JOIN (
-    SELECT i.inscription_id, GROUP_CONCAT(lt.value SEPARATOR ' ') AS content
-    FROM localized_text lt
-    INNER JOIN interpretation i ON i.id = lt.target_id
-    WHERE lt.target_type = 'interpretation' AND lt.locale = 'en'
-    GROUP BY i.inscription_id
-) localized_interpretation ON localized_interpretation.inscription_id = inscription.id
-SQL);
-        $indexer->run();
+        $indexer->query(FullTextIndexQuery::sql());
+        // GROUP_CONCAT defaults to 1024 bytes, shorter than many readings.
+        $previousLimit = (int) $connection->fetchOne('SELECT @@SESSION.group_concat_max_len');
+        $connection->executeStatement('SET SESSION group_concat_max_len = 16777216');
+        try {
+            $indexer->run();
+        } finally {
+            $connection->executeStatement('SET SESSION group_concat_max_len = '.$previousLimit);
+        }
 
         // $this->addFlash('sonata_flash_success', $this->trans('action.index.flash'));
         $this->addFlash('sonata_flash_success', $this->trans('Индекс перестроен'));

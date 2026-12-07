@@ -60,6 +60,7 @@ Encore
     .addStyleEntry('css/admin/inscription/edit', './assets/scss/pages/admin/inscription/edit.scss')
     .addEntry('js/admin/inscription/edit', './assets/js/pages/admin/inscription/edit.js')
     .addStyleEntry('css/admin/media/file', './assets/scss/pages/admin/media/file.scss')
+    .copyFiles({from: './assets/js/pages/admin/media', to: 'js/admin/media/[path][name].[ext]', pattern: /\.js$/})
     .copyFiles({
         from: './assets/fonts',
         to: 'fonts/[path][name].[ext]',

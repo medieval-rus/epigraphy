@@ -1,0 +1,8 @@
+@font-face {
+    font-family: 'Monomachus';
+    src: url('../fonts/monomachus/Monomachus.woff') format('woff');
+}
+
+body.cke_editable {
+    font-family: 'Monomachus', Georgia, serif;
+}

@@ -31,6 +31,12 @@ use App\Persistence\Entity\Epigraphy\LocalizedText;
 use App\Persistence\Entity\Epigraphy\Interpretation;
 use Sonata\AdminBundle\Form\FormMapper;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\FormInterface;
+
 use FOS\CKEditorBundle\Form\Type\CKEditorType;
 
 final class InterpretationAdmin extends AbstractEntityAdmin
@@ -39,7 +45,6 @@ final class InterpretationAdmin extends AbstractEntityAdmin
     private array $localizedTextEntityCache = [];
 
     private const TRANSLATABLE_FIELDS = [
-        'comment' => CKEditorType::class,
         'origin' => CKEditorType::class,
         'placeOnCarrier' => CKEditorType::class,
         'interpretationComment' => CKEditorType::class,
@@ -60,7 +65,6 @@ final class InterpretationAdmin extends AbstractEntityAdmin
         'transliteration',
         'reconstruction',
         'normalization',
-        'description',
     ];
 
     protected $baseRouteName = 'epigraphy_interpretation';
@@ -82,6 +86,7 @@ final class InterpretationAdmin extends AbstractEntityAdmin
 
     protected function configureFormFields(FormMapper $formMapper): void
     {
+        $authorshipChoices = ['Научная публикация' => Interpretation::AUTHOR_PUBLICATION, 'Коллектив сайта' => Interpretation::AUTHOR_COLLECTIVE];
         $formMapper
             ->with($this->getSectionLabel('identification'), ['class' => 'col-md-6'])
                 ->add(
@@ -89,136 +94,107 @@ final class InterpretationAdmin extends AbstractEntityAdmin
                     HiddenType::class,
                     ['attr' => ['data-interpretation-id' => $this->getSubject()->getId()]]
                 )
-                ->add('source', null, $this->createFormOptions('source'))
-                ->add('pageNumbersInSource', null, $this->createFormOptions('pageNumbersInSource'))
-                ->add('numberInSource', null, $this->createFormOptions('numberInSource'))
-                ->add('comment', CKEditorType::class, $this->createFormOptions('comment', ['autoload' => false, 'required' => false]))
-                ->add(
-                    $this->getTranslationFieldName('comment'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('comment')
-                )
-            ->end()
-            ->with($this->getSectionLabel('materialAspect'), ['class' => 'col-md-6'])
-                ->add('placeOnCarrier', CKEditorType::class, $this->createZeroRowPartOptions('placeOnCarrier', ['autoload' => false]))
-                ->add(
-                    $this->getTranslationFieldName('placeOnCarrier'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('placeOnCarrier')
-                )
-                // ->add('writingTypes', null, $this->createZeroRowPartOptions('writingTypes'))
-                ->add('writingMethods', null, $this->createZeroRowPartOptions('writingMethods'))
-                ->add('preservationStates', null, $this->createZeroRowPartOptions('preservationStates'))
-                // ->add('materials', null, $this->createZeroRowPartOptions('materials'))
+                ->add('authorship', ChoiceType::class, ['label' => 'Происхождение интерпретации', 'choices' => $authorshipChoices, 'required' => true, 'placeholder' => false, 'attr' => ['data-interpretation-authorship' => 'true']])
+                ->add('source', null, $this->createFormOptions('source', ['required' => false, 'attr' => ['data-interpretation-identification' => 'source']]))
+                ->add('pageNumbersInSource', null, $this->createFormOptions('pageNumbersInSource', ['attr' => ['data-interpretation-identification' => 'pageNumbersInSource']]))
+                ->add('numberInSource', null, $this->createFormOptions('numberInSource', ['attr' => ['data-interpretation-identification' => 'numberInSource']]))
             ->end()
             ->with($this->getSectionLabel('linguisticAspect'), ['class' => 'col-md-6'])
-                ->add('alphabets', null, $this->createZeroRowPartOptions('alphabets'))
-                ->add('text', CKEditorType::class, $this->createZeroRowPartOptions('text', ['autoload' => false, 'config_name' => 'textconfig']))
+                ->add('text', CKEditorType::class, $this->createReadingFormOptions('text'))
+                ->add('textFirst', CheckboxType::class, ['label' => 'Показывать первым', 'required' => false, 'attr' => ['data-reading-preference' => 'text']])
                 ->add(
                     $this->getTranslationFieldName('text'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('text')
                 )
-                ->add('interpretationComment', CKEditorType::class, $this->createZeroRowPartOptions('interpretationComment', ['autoload' => false, 'required' => false]))
+                ->add('translation', CKEditorType::class, $this->createReadingFormOptions('translation'))
+                ->add('translationFirst', CheckboxType::class, ['label' => 'Показывать первым', 'required' => false, 'attr' => ['data-reading-preference' => 'translation']])
+                ->add('interpretationComment', CKEditorType::class, $this->createReadingFormOptions('interpretationComment'))
                 ->add(
                     $this->getTranslationFieldName('interpretationComment'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('interpretationComment')
                 )
-                ->add('transliteration', CKEditorType::class, $this->createZeroRowPartOptions('transliteration', ['autoload' => false, 'config_name' => 'textconfig']))
+                ->add('transliteration', CKEditorType::class, $this->createReadingFormOptions('transliteration'))
+                ->add('transliterationFirst', CheckboxType::class, ['label' => 'Показывать первым', 'required' => false, 'attr' => ['data-reading-preference' => 'transliteration']])
                 ->add(
                     $this->getTranslationFieldName('transliteration'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('transliteration')
                 )
-                ->add('reconstruction', CKEditorType::class, $this->createZeroRowPartOptions('reconstruction', ['autoload' => false, 'config_name' => 'textconfig']))
+                ->add('reconstruction', CKEditorType::class, $this->createReadingFormOptions('reconstruction'))
+                ->add('reconstructionFirst', CheckboxType::class, ['label' => 'Показывать первым', 'required' => false, 'attr' => ['data-reading-preference' => 'reconstruction']])
                 ->add(
                     $this->getTranslationFieldName('reconstruction'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('reconstruction')
                 )
-                ->add('normalization', CKEditorType::class, $this->createZeroRowPartOptions('normalization', ['autoload' => false, 'config_name' => 'textconfig']))
+                ->add('normalization', CKEditorType::class, $this->createReadingFormOptions('normalization'))
+                ->add('normalizationFirst', CheckboxType::class, ['label' => 'Показывать первым', 'required' => false, 'attr' => ['data-reading-preference' => 'normalization']])
                 ->add(
                     $this->getTranslationFieldName('normalization'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('normalization')
                 )
-                ->add('translation', CKEditorType::class, $this->createZeroRowPartOptions('translation', ['autoload' => false]))
                 ->add(
                     $this->getTranslationFieldName('translation'),
                     CKEditorType::class,
                     $this->createTranslationFieldOptions('translation')
                 )
-                ->add('contentCategories', null, $this->createZeroRowPartOptions('contentCategories'))
-                ->add('description', CKEditorType::class, $this->createZeroRowPartOptions('description', ['autoload' => false, 'config_name' => 'textconfig']))
-                ->add(
-                    $this->getTranslationFieldName('description'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('description')
-                )
-            ->end()
-            ->with($this->getSectionLabel('historicalAspect'), ['class' => 'col-md-6'])
-                ->add('dateInText', CKEditorType::class, $this->createZeroRowPartOptions('dateInText', ['autoload' => false]))
-                ->add(
-                    $this->getTranslationFieldName('dateInText'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('dateInText')
-                )
-                ->add('nonStratigraphicalDate', CKEditorType::class, $this->createZeroRowPartOptions('nonStratigraphicalDate', ['autoload' => false]))
-                ->add(
-                    $this->getTranslationFieldName('nonStratigraphicalDate'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('nonStratigraphicalDate')
-                )
-                ->add('historicalDate', CKEditorType::class, $this->createZeroRowPartOptions('historicalDate', ['autoload' => false]))
-                ->add(
-                    $this->getTranslationFieldName('historicalDate'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('historicalDate')
-                )
-                ->add('origin', CKEditorType::class, $this->createZeroRowPartOptions('origin', ['autoload' => false]))
-                ->add(
-                    $this->getTranslationFieldName('origin'),
-                    CKEditorType::class,
-                    $this->createTranslationFieldOptions('origin')
-                )
-            ->end()
-            ->with($this->getSectionLabel('media'), ['class' => 'col-md-6'])
-                ->add(
-                    'photos',
-                    null,
-                    $this->createZeroRowPartOptions(
-                        'photos',
-                        [
-                            'choice_filter' => $this->dataStorageManager->getFolderFilter('photo'),
-                            'query_builder' => $this->dataStorageManager->getQueryBuilder(),
-                        ]
-                    )
-                )
-                ->add(
-                    'drawings',
-                    null,
-                    $this->createZeroRowPartOptions(
-                        'drawings',
-                        [
-                            'choice_filter' => $this->dataStorageManager->getFolderFilter('drawing'),
-                            'query_builder' => $this->dataStorageManager->getQueryBuilder(),
-                        ]
-                    )
-                )
-                ->add(
-                    'textImages',
-                    null,
-                    $this->createZeroRowPartOptions(
-                        'textImages',
-                        [
-                            'choice_filter' => $this->dataStorageManager->getFolderFilter('text'),
-                            'query_builder' => $this->dataStorageManager->getQueryBuilder(),
-                        ]
-                    )
-                )
             ->end()
         ;
+        $this->configureIdentificationLock($formMapper);
+        foreach (self::TEXTCONFIG_FIELDS as $fieldName) {
+            $formMapper->getFormBuilder()->get($fieldName)->addEventListener(FormEvents::PRE_SUBMIT, self::preserveUnchangedText(...));
+        }
+    }
+
+    private static function preserveUnchangedText(FormEvent $event): void
+    {
+        $storedText = $event->getForm()->getData();
+        $submittedText = $event->getData();
+        if (!is_string($storedText) || !is_string($submittedText)) {
+            return;
+        }
+
+        // Textareas normalize line endings. Keep the stored bytes when the text itself is unchanged.
+        $normalize = static fn (string $text): string => str_replace(["\r\n", "\r"], "\n", $text);
+        if ($normalize($submittedText) === $normalize($storedText)) {
+            $event->setData($storedText);
+        }
+    }
+
+    private function configureIdentificationLock(FormMapper $formMapper): void
+    {
+        $configure = static function (FormInterface $form, bool $locked): void {
+            foreach (['source', 'pageNumbersInSource', 'numberInSource'] as $name) {
+                $config = $form->get($name)->getConfig();
+                $form->add($name, get_class($config->getType()->getInnerType()), array_replace($config->getOptions(), ['disabled' => $locked]));
+            }
+        };
+        $formMapper->getFormBuilder()->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) use ($configure): void {
+            $reading = $event->getData();
+            $configure($event->getForm(), $reading instanceof Interpretation && $reading->getAuthorship() === Interpretation::AUTHOR_COLLECTIVE);
+        });
+        $formMapper->getFormBuilder()->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($configure): void {
+            $data = $event->getData();
+            $reading = $event->getForm()->getData();
+            $authorship = is_array($data) && array_key_exists('authorship', $data) ? $data['authorship'] : ($reading instanceof Interpretation ? $reading->getAuthorship() : null);
+            // Disabled inputs are omitted by browsers. Preserve stored values and ignore new input.
+            $configure($event->getForm(), $authorship === Interpretation::AUTHOR_COLLECTIVE);
+        });
+    }
+
+    private function createReadingFormOptions(string $fieldName): array
+    {
+        $options = ['required' => false, 'autoload' => false, 'config_name' => 'interpretation_html'];
+        if (in_array($fieldName, self::TEXTCONFIG_FIELDS, true)) {
+            $options['config_name'] = $fieldName === 'text' ? 'interpretation_original_text' : 'interpretation_text';
+            $options['attr']['data-epigraphic-text'] = 'true';
+            $options['trim'] = false;
+        }
+
+        return $this->createFormOptions($fieldName, $options);
     }
 
     private function createZeroRowPartOptions(
@@ -254,6 +230,7 @@ final class InterpretationAdmin extends AbstractEntityAdmin
     {
         $options = [
             'mapped' => false,
+            'disabled' => true,
             'required' => false,
             'label' => sprintf('%s (EN)', $fieldName),
             'data' => $this->getLocalizedTextValue($fieldName),
@@ -275,6 +252,7 @@ final class InterpretationAdmin extends AbstractEntityAdmin
 
         if (in_array($fieldName, self::TEXTCONFIG_FIELDS, true)) {
             $options['config_name'] = 'textconfig';
+            $options['enable'] = false;
         }
 
         return $options;
@@ -327,56 +305,7 @@ final class InterpretationAdmin extends AbstractEntityAdmin
 
     private function storeLocalizedTexts(Interpretation $interpretation): void
     {
-        if (null === $interpretation->getId()) {
-            return;
-        }
-
-        $entity = $this->getModelManager()->getEntityManager(LocalizedText::class);
-        $repository = $entity->getRepository(LocalizedText::class);
-        $form = $this->getForm();
-        $aiFlags = $this->extractAiFlagsFromRequest();
-
-        foreach (array_keys(self::TRANSLATABLE_FIELDS) as $fieldName) {
-            $formFieldName = $this->getSubmittedTranslationFieldName($fieldName);
-            if (!$form->has($formFieldName)) {
-                continue;
-            }
-
-            $value = $form->get($formFieldName)->getData();
-            $trimmedValue = null === $value ? null : trim((string) $value);
-
-            $localizedText = $repository->findOneBy(
-                [
-                    'targetType' => LocalizedText::TARGET_INTERPRETATION,
-                    'targetId' => (int) $interpretation->getId(),
-                    'field' => $fieldName,
-                    'locale' => 'en',
-                ]
-            );
-
-            if (null === $trimmedValue || '' === $trimmedValue) {
-                if (null !== $localizedText) {
-                    $entity->remove($localizedText);
-                }
-                continue;
-            }
-
-            if (null === $localizedText) {
-                $localizedText = (new LocalizedText())
-                    ->setTargetType(LocalizedText::TARGET_INTERPRETATION)
-                    ->setTargetId((int) $interpretation->getId())
-                    ->setField($fieldName)
-                    ->setLocale('en');
-                $entity->persist($localizedText);
-            }
-
-            $localizedText->setValue($trimmedValue);
-            $localizedText->setIsAiGenerated(
-                $this->resolveAiGeneratedFlag($aiFlags, $formFieldName, $localizedText->isAiGenerated())
-            );
-        }
-
-        $entity->flush();
+        // English localizations are frozen during the full local transfer.
     }
 
     private function getSubmittedTranslationFieldName(string $fieldName): string

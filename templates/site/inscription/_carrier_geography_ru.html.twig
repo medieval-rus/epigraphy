@@ -1,0 +1,49 @@
+{# Additional discovery-site details belong to the current Russian card only. #}
+{% macro rows(sites) %}
+    {% import _self as self %}
+    {% for site in sites %}
+        {% set prefix = sites|length > 1 ? '<strong>' ~ site.name|e ~ '</strong><br>' : '' %}
+        {% set cities = [] %}
+        {% for city in site.cities %}
+            {% set region = city.region|default('')|trim %}
+            {% set location = region is empty ? [] : [region|e] %}
+            {% for country in city.country %}
+                {% if country.name|default('')|trim is not empty %}
+                    {% set location = location|merge([country.name|e]) %}
+                {% endif %}
+            {% endfor %}
+            {% set cities = cities|merge([city.name|e ~ (location is empty ? '' : ' (' ~ location|join(', ') ~ ')')]) %}
+        {% endfor %}
+        {% set cityText = cities|join('; ') %}
+        {% if site.isOutsideCity %}
+            {% set cityText = 'Вне населённого пункта' ~ (cityText is empty ? '' : '; ближайшие: ' ~ cityText) %}
+        {% endif %}
+        {{ self.row('Населённый пункт', cityText, prefix) }}
+
+        {% set rivers = [] %}
+        {% for river in site.rivers %}
+            {% set types = river.type|map(type => type.name|e)|join(', ') %}
+            {% set rivers = rivers|merge([river.name|e ~ (types is empty ? '' : ' (' ~ types ~ ')')]) %}
+        {% endfor %}
+        {{ self.row('Ближайшие водные объекты', rivers|join('; '), prefix) }}
+        {{ self.row('Комментарий к месту находки', site.comments|default(''), prefix) }}
+
+        {% set coordinates = [] %}
+        {% if site.latitude is not null %}
+            {% set coordinates = coordinates|merge(['широта ' ~ site.latitude|e ~ '°']) %}
+        {% endif %}
+        {% if site.longitude is not null %}
+            {% set coordinates = coordinates|merge(['долгота ' ~ site.longitude|e ~ '°']) %}
+        {% endif %}
+        {{ self.row('Координаты места находки', coordinates|join(', '), prefix) }}
+    {% endfor %}
+{% endmacro %}
+
+{% macro row(label, content, prefix = '') %}
+    {% if hasCardContent(content) %}
+        <tr>
+            <th scope="row">{{ label }}</th>
+            <td>{{ prefix|raw }}{{ content|trim|raw }}</td>
+        </tr>
+    {% endif %}
+{% endmacro %}

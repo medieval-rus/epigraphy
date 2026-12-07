@@ -33,6 +33,12 @@ use App\Services\Media\Thumbnails\ThumbnailsGeneratorInterface;
 use RuntimeException;
 use Sonata\AdminBundle\Datagrid\ListMapper;
 use Sonata\AdminBundle\Form\FormMapper;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+use App\Persistence\Entity\Bibliography\BibliographicRecord;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Sonata\AdminBundle\Route\RouteCollectionInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
@@ -151,6 +157,57 @@ final class FileAdmin extends AbstractEntityAdmin
         } elseif ($this->isCurrentRoute('create')) {
             $this->buildCreateForm($formMapper);
         }
+        $formMapper->add('sourceType', ChoiceType::class, [
+            'label' => 'Тип источника', 'required' => false, 'placeholder' => 'Источник не указан',
+            'choices' => ['Публикация' => File::SOURCE_PUBLICATION, 'Музей/архив' => File::SOURCE_MUSEUM, 'Личное фото' => File::SOURCE_PERSONAL, 'Другое' => File::SOURCE_OTHER],
+            'attr' => ['data-media-source-type' => ''],
+        ]);
+        $formMapper->add('sourcePublication', EntityType::class, [
+            'class' => BibliographicRecord::class, 'choice_label' => 'shortName', 'label' => 'Публикация', 'required' => false,
+            'query_builder' => static fn($repository) => $repository->createQueryBuilder('b')->orderBy('b.shortName','ASC'),
+            'attr' => ['data-media-source-for' => 'publication'],
+        ]);
+        foreach (['sourcePages' => 'Страницы', 'sourceNumber' => 'Номер в публикации'] as $name => $label) {
+            $formMapper->add($name, null, ['label' => $label, 'required' => false, 'attr' => ['data-media-source-for' => 'publication']]);
+        }
+        foreach (['sourceInstitution' => 'Название музея/архива', 'sourceInventoryNumber' => 'Инвентарный номер'] as $name => $label) {
+            $formMapper->add($name, null, ['label' => $label, 'required' => false, 'attr' => ['data-media-source-for' => 'museum']]);
+        }
+        foreach (['originalAuthor' => 'Автор фотографии / прориси', 'sourceDate' => 'Дата'] as $name => $label) {
+            $formMapper->add($name, null, ['label' => $label, 'required' => false, 'attr' => ['data-media-source-for' => 'museum personal']]);
+        }
+        $formMapper->add('sourceNote', null, ['label' => 'Описание источника / примечание', 'required' => false, 'attr' => ['data-media-source-for' => 'museum personal other']]);
+        $formMapper->getFormBuilder()->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
+            $data = $event->getData();
+            if (!is_array($data)) { return; }
+            $type = $data['sourceType'] ?? null;
+            $groups = [
+                'publication' => ['sourcePublication', 'sourcePages', 'sourceNumber'],
+                'museum' => ['sourceInstitution', 'sourceInventoryNumber'],
+                'museum personal' => ['originalAuthor', 'sourceDate'],
+                'museum personal other' => ['sourceNote'],
+            ];
+            foreach ($groups as $types => $fields) {
+                if (in_array($type, explode(' ', $types), true)) { continue; }
+                foreach ($fields as $field) { $data[$field] = ''; }
+            }
+            $event->setData($data);
+        });
+        $formMapper->getFormBuilder()->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event): void {
+            $file = $event->getData();
+            $form = $event->getForm();
+            $uploaded = $form->has('binaryContent') ? $form->get('binaryContent')->getData() : null;
+            // Bibliographic documents are the publications themselves, not inscription illustrations.
+            if ($file instanceof File && !$file->getId() && $uploaded instanceof UploadedFile
+                && !str_starts_with($uploaded->getClientOriginalName(), 'bibliography_document_')
+                && !$file->getSourceType()) {
+                $form->get('sourceType')->addError(new FormError('Выберите тип источника и заполните его данные.'));
+            }
+            if ($file instanceof File && !$file->getId() && $file->getSourceType() === File::SOURCE_OTHER
+                && trim($file->getSourceNote() ?? '') === '') {
+                $form->get('sourceNote')->addError(new FormError('Укажите источник в произвольной форме.'));
+            }
+        });
     }
 
     private function buildEditForm(FormMapper $formMapper): void
@@ -190,11 +247,13 @@ final class FileAdmin extends AbstractEntityAdmin
                     'binaryContent',
                     [
                         'required' => true,
+                        'mapped' => false,
                         'constraints' => [
                             new NotBlank(),
                             new NotNull(),
                             new Callback(
-                                function (UploadedFile $uploadedFile, ExecutionContext $context): void {
+                                function (?UploadedFile $uploadedFile, ExecutionContext $context): void {
+                                    if (!$uploadedFile) { return; }
                                     $fileName = $uploadedFile->getClientOriginalName();
 
                                     if (!$this->dataStorageManager->isFileNameValid($fileName)) {

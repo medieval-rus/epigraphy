@@ -26,6 +26,141 @@
 @import '~photoswipe/dist/default-skin/default-skin.css';
 @import '~photoswipe/dist/photoswipe.css';
 
+.inscription-alternatives,
+.reading-comment {
+  > summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 1.5rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+    line-height: 1.4;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $gray-700;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.inscription-alternatives {
+  margin-top: 0.75rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid $gray-200;
+
+  > summary {
+    gap: 0.55rem;
+    color: $gray-800;
+    font-weight: 600;
+
+    &::after {
+      content: '';
+      flex: 0 0 0.4rem;
+      height: 0.4rem;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: translateY(-0.1rem) rotate(45deg);
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &[open] > summary::after {
+    transform: translateY(0.1rem) rotate(-135deg);
+  }
+}
+
+.inscription-alternatives__item {
+  margin-top: 0.75rem;
+}
+
+.inscription-reading + .inscription-reading {
+  margin-top: 0.75rem;
+}
+
+.inscription-reading__source {
+  margin-top: 0.25rem;
+  color: $gray-700;
+  font-size: 0.875rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.reading-comment {
+  > summary {
+    color: $gray-700;
+    text-decoration: underline dotted $gray-600;
+    text-underline-offset: 0.2em;
+
+    &:hover,
+    &:focus-visible {
+      color: $body-color;
+      text-decoration: underline solid currentColor;
+    }
+  }
+
+  > div {
+    padding-left: 0.75rem;
+    border-left: 2px solid $gray-300;
+
+    > :last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+html[lang='ru'] {
+  // A definite cell height lets the reading fill the height set by either column.
+  // Table layout expands this minimum for longer text and wrapping source links.
+  td:has(> .inscription-reading:only-child) {
+    height: 1px;
+  }
+
+  td > .inscription-reading:only-child {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: min-content;
+
+    > .inscription-reading__body,
+    > .inscription-reading__source {
+      flex-shrink: 0;
+    }
+
+    > .inscription-reading__source {
+      margin-top: auto;
+      padding-top: 0.25rem;
+    }
+  }
+
+  .eomr-main > .container > .table td p {
+    margin-bottom: 0.5rem;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .gallery {
+    // Keep the images' intrinsic widths from widening the inscription table.
+    contain: inline-size;
+  }
+
+  @include media-breakpoint-down(sm) {
+    .eomr-main > .container > .table {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
 .gallery {
   width: 100%;
   overflow-x: overlay;

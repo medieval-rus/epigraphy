@@ -31,15 +31,11 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Vyfony\Bundle\FilterableTableBundle\Filter\Configurator\Parameter\ExpressionBuilderInterface;
 use Vyfony\Bundle\FilterableTableBundle\Filter\Configurator\Parameter\FilterParameterInterface;
 use App\Services\Search\FullTextSearchFactory;
-use TeamTNT\TNTSearch\TNTSearch;
 
 final class FullTextFilterParameter implements FilterParameterInterface, ExpressionBuilderInterface
 {
-    private TNTSearch $search;
-
-    public function __construct(FullTextSearchFactory $searchFactory)
+    public function __construct(private FullTextSearchFactory $searchFactory)
     {
-        $this->search = $searchFactory->createReader();
     }
 
     public function getQueryParameterName(): string
@@ -75,8 +71,9 @@ final class FullTextFilterParameter implements FilterParameterInterface, Express
             return null;
         }
 
+        $search = $this->searchFactory->createReader();
         // Разбиваем запрос на слова (токены)
-        $tokens = $this->search->breakIntoTokens($filterValue);
+        $tokens = $search->breakIntoTokens($filterValue);
         
         if (count($tokens) === 0) {
             return null;
@@ -92,10 +89,10 @@ final class FullTextFilterParameter implements FilterParameterInterface, Express
             }
 
             // Стеммируем слово (приводим к базовой форме)
-            $stemmedToken = $this->search->getStemmer()->stem($token);
+            $stemmedToken = $search->getStemmer()->stem($token);
             
             // Получаем все документы, содержащие это слово
-            $documents = $this->search->getAllDocumentsForKeyword($stemmedToken, true);
+            $documents = $search->getAllDocumentsForKeyword($stemmedToken, true);
             
             // Извлекаем ID документов
             $docIds = [];

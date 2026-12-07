@@ -80,7 +80,7 @@ sonata_admin:
     child_admin_route: edit
   assets:
     extra_javascripts:
-      - bundles/fosckeditor/ckeditor.js
+      - build/ckeditor/ckeditor.js
       - 'build/js/admin/inscription/edit.js'
     extra_stylesheets:
       - 'build/css/admin/inscription/edit.css'
@@ -161,13 +161,6 @@ services:
       - [setLabelTranslatorStrategy, ['@sonata.admin.label.strategy.noop']]
     tags:
       - { name: sonata.admin, manager_type: orm }
-  admin.writing_type:
-    class: App\Admin\Epigraphy\WritingTypeAdmin
-    arguments: [null, App\Persistence\Entity\Epigraphy\WritingType, null]
-    calls:
-      - [setLabelTranslatorStrategy, ['@sonata.admin.label.strategy.noop']]
-    tags:
-      - { name: sonata.admin, manager_type: orm }
   admin.writing_method:
     class: App\Admin\Epigraphy\WritingMethodAdmin
     arguments: [null, App\Persistence\Entity\Epigraphy\WritingMethod, null]
@@ -211,6 +204,11 @@ services:
       - [setTemplate, [edit, 'override_admin.html.twig']]
     tags:
       - { name: sonata.admin, manager_type: orm }
+  admin.inscription_media:
+    class: App\Admin\Epigraphy\InscriptionMediaAdmin
+    arguments: [null, App\Persistence\Entity\Epigraphy\InscriptionMedia, null]
+    tags:
+      - { name: sonata.admin, manager_type: orm, show_in_dashboard: false }
   admin.media.file:
     class: App\Admin\Media\FileAdmin
     arguments:
@@ -223,6 +221,9 @@ services:
       - '@event_dispatcher'
     calls:
       - [setLabelTranslatorStrategy, ['@sonata.admin.label.strategy.noop']]
+      - [setTemplate, [short_object_description, 'admin/inscription/file_preview.html.twig']]
+      - [setTemplate, [edit, 'admin/media/file_edit.html.twig']]
+      - [setTemplate, [create, 'admin/media/file_edit.html.twig']]
     tags:
       - { name: sonata.admin, manager_type: orm, default: true }
   admin.bibliography.bibliographic_record:

@@ -43,6 +43,8 @@ security:
       provider: app_user_provider
       custom_authenticator: App\Security\LoginFormAuthenticator
   access_control:
+    - { path: ^/epigraphy/inscription/show/, roles: [ROLE_ADMIN] }
+    - { path: ^/admin/(translation|epigraphy/auto-translation), roles: [ROLE_FROZEN_TRANSLATION] }
     - { path: ^/admin/security.*, role: [ ROLE_SUPER_ADMIN ] }
     - { path: ^/admin.*, role: [ ROLE_ADMIN ] }
     - { path: ^/api.*, role: [IS_AUTHENTICATED_ANONYMOUSLY] }

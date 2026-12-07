@@ -357,7 +357,7 @@
 
 {%- macro format_carrier(translationContext, inscription) -%}
 
-    {% import _self as self %}
+    {% import _self as self %}{% import 'site/inscription/_carrier_geography_ru.html.twig' as geography %}
 
     <tr>
         <td colspan="2" class="eomr-blocked-cell">
@@ -376,7 +376,9 @@
                                 {{ self.format_text_row(translationContext, 'carrier.storageLocalization', localizedText(inscription.carrier, 'storageLocalization', inscription.carrier.storageLocalization)) }}                        
                                 {{ self.format_text_row(translationContext, 'carrier.inventoryNumber', localizedText(inscription.carrier, 'inventoryNumber', inscription.carrier.inventoryNumber)) }}
                                 {{ self.format_text_row(translationContext, 'carrier.previousStorage', localizedText(inscription.carrier, 'previousStorage', inscription.carrier.previousStorage)) }}
-                                {{ self.format_text_row(translationContext, 'carrier.characteristics', localizedText(inscription.carrier, 'characteristics', inscription.carrier.characteristics)) }}
+                                {{ self.format_text_row(translationContext, 'carrier.characteristics', localizedText(inscription.carrier, 'characteristics', inscription.carrier.characteristics)) }}{{
+            app.request.locale == 'ru' ? self.fill_row('Описание материала', inscription.carrier.materialDescription|default('')) : ''
+        }}
                                 {{ self.format_text_row(translationContext, 'carrier.stratigraphicalDate', localizedText(inscription.carrier, 'stratigraphicalDate', inscription.carrier.stratigraphicalDate)) }}
                             </tbody>
                         </table>

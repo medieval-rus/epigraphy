@@ -1,0 +1,6 @@
+{% extends '@SonataAdmin/CRUD/edit.html.twig' %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('build/js/admin/media/source.js') }}"></script>
+{% endblock %}

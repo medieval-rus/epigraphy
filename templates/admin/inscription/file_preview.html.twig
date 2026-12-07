@@ -1,0 +1,6 @@
+{% if link_parameters.image_preview|default(false) and object and object.url and object.mediaType starts with 'image/' %}
+    <a class="inscription-file-preview" href="{{ object.url }}" target="_blank" rel="noopener noreferrer" aria-label="Открыть изображение">
+        <img src="{{ thumbnailsGenerator.thumbnail(object) }}" alt="{{ object.fileName }}" width="220" height="160" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none'">
+    </a>
+{% endif %}
+{% include '@SonataAdmin/Helper/short-object-description.html.twig' %}

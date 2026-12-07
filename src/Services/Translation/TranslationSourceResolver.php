@@ -107,8 +107,6 @@ final class TranslationSourceResolver
     private function resolveInterpretationField(Interpretation $interpretation, string $field): ?string
     {
         switch ($field) {
-            case 'comment':
-                return $interpretation->getComment();
             case 'origin':
                 return $interpretation->getOrigin();
             case 'placeOnCarrier':

@@ -23,6 +23,94 @@
 @import '~jquery-ui/themes/base/draggable';
 @import '~simple-keyboard/build/css/index';
 
+.epigraphy-symbol-keyboard {
+  width: 100%;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.epigraphy-symbol-group + .epigraphy-symbol-group {
+  margin-top: 16px;
+}
+
+.cke_dialog .epigraphy-symbol-heading {
+  margin: 0 0 10px;
+  color: #666;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.epigraphy-symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 5px;
+}
+
+.cke_dialog .epigraphy-symbol-keyboard button.epigraphy-symbol-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
+  border: 1px solid #d8dde2;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: none;
+  color: #333;
+  cursor: pointer;
+  font: 18px/1 Arial, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cke_dialog .epigraphy-symbol-keyboard button.epigraphy-symbol-key--wide {
+  grid-column: span 2;
+  font-size: 14px;
+}
+
+.cke_dialog .epigraphy-symbol-keyboard button.epigraphy-symbol-key:hover {
+  border-color: #85b9d8;
+  background: #f2f8fc;
+}
+
+.cke_dialog .epigraphy-symbol-keyboard button.epigraphy-symbol-key:focus-visible {
+  outline: 2px solid #3c8dbc;
+  outline-offset: -2px;
+}
+
+.admin-english-toggle {
+  margin: 0 0 15px;
+  font-weight: normal;
+}
+
+form[role="form"] .english-field-hidden {
+  display: none;
+}
+
+.inscription-edit-form textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 12px;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.42857143;
+  background-color: #fff;
+  border: 1px solid #d2d6de;
+  border-radius: 0;
+  resize: vertical;
+}
+
+.inscription-edit-form textarea:focus {
+  border-color: #3c8dbc;
+  outline: 0;
+}
+
 .virtual-keyboard-wrapper {
   background-color: #ececec;
   width: 600px;
@@ -46,4 +134,72 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.inscription-entry-heading {
+  margin: 0;
+  padding: 12px 10px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.interpretation-extra-fields {
+  margin: 15px 0;
+
+  > summary { list-style: none; }
+  > summary::-webkit-details-marker { display: none; }
+  > summary .interpretation-extra-hide { display: none; }
+
+  &[open] > summary {
+    .interpretation-extra-show { display: none; }
+    .interpretation-extra-hide { display: inline; }
+  }
+
+  .interpretation-extra-content { margin-top: 15px; }
+}
+
+.inscription-image-entry { position: relative; }
+.inscription-image-entry .inscription-entry-heading { padding-right: 150px; }
+.inscription-image-entry > .nav-tabs { padding-right: 150px; }
+.inscription-delete-cell .inscription-image-delete { position: static; }
+.inscription-image-delete {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  color: #777;
+  cursor: pointer;
+  font-weight: normal;
+}
+.inscription-image-delete input {
+  position: absolute;
+  opacity: 0;
+}
+.inscription-image-delete span[aria-hidden] { font-size: 26px; line-height: 1; }
+.inscription-image-delete-undo { display: none; font-size: 13px; }
+.inscription-image-delete input:checked ~ span[aria-hidden] { display: none; }
+.inscription-image-delete input:checked ~ .inscription-image-delete-undo { display: inline; color: #a33; }
+.inscription-image-delete input:focus-visible + span { outline: 2px solid #3c8dbc; }
+
+.inscription-edit-form .inscription-tab-fields > .box > .box-header {
+  display: none;
+}
+
+.inscription-file-preview {
+  display: block;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
+.inscription-file-preview img {
+  display: block;
+  width: 220px;
+  height: 160px;
+  max-width: 100%;
+  object-fit: contain;
+  background: #f8f8f8;
+  border: 1px solid #ddd;
+}
+
+.inscription-edit-form [id$="_media"] .field-container {
+  display: flow-root;
 }
