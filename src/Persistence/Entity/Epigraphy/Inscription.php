@@ -283,7 +283,6 @@ class Inscription implements StringifiableEntityInterface
         $this->zeroRow->setContentCategoriesReferences($oldZeroRow->getContentCategoriesReferences()->map($f));
         $this->zeroRow->setDescriptionReferences($oldZeroRow->getDescriptionReferences()->map($f));
         $this->zeroRow->setDateInTextReferences($oldZeroRow->getDateInTextReferences()->map($f));
-        $this->zeroRow->setStratigraphicalDateReferences($oldZeroRow->getStratigraphicalDateReferences()->map($f));
         $this->zeroRow->setNonStratigraphicalDateReferences($oldZeroRow->getNonStratigraphicalDateReferences()->map($f));
         $this->zeroRow->setHistoricalDateReferences($oldZeroRow->getHistoricalDateReferences()->map($f));
         $this->zeroRow->setPhotosReferences($oldZeroRow->getPhotosReferences()->map($f));
